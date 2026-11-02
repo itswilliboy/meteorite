@@ -164,14 +164,18 @@ func DashboardTimeseries(w http.ResponseWriter, r *http.Request) error {
 			),
 			daily AS (
 				SELECT
-					date_trunc('day', date)::date AS day,
-					COUNT(*) AS uploads,
-					COALESCE(SUM(size), 0) AS bytes
-				FROM media
-				WHERE user_id = $1 AND date >= CURRENT_DATE - $2::int
+					date_trunc('day', created_at)::date AS day,
+					COUNT(*) FILTER (WHERE kind = 'upload') AS uploads,
+					COALESCE(SUM(CASE WHEN kind = 'upload' THEN size ELSE -size END), 0) AS bytes
+				FROM media_events
+				WHERE user_id = $1 AND created_at >= CURRENT_DATE - $2::int
 				GROUP BY 1
 			)
-			SELECT d.day, COALESCE(daily.uploads, 0), COALESCE(daily.bytes, 0)
+			SELECT
+				d.day,
+				COALESCE(daily.uploads, 0),
+				COALESCE(daily.bytes, 0),
+				(SELECT COALESCE(SUM(COALESCE(size, 0)), 0) FROM media WHERE user_id = $1)
 			FROM days d
 			LEFT JOIN daily ON daily.day = d.day
 			ORDER BY d.day;
@@ -184,29 +188,18 @@ func DashboardTimeseries(w http.ResponseWriter, r *http.Request) error {
 	defer rows.Close()
 
 	days := make([]dailyStat, 0, windowDays+1)
+	var windowBytes, totalBytes int64
 	for rows.Next() {
 		var day time.Time
 		var stat dailyStat
-		if err := rows.Scan(&day, &stat.Uploads, &stat.Bytes); err != nil {
+		if err := rows.Scan(&day, &stat.Uploads, &stat.Bytes, &totalBytes); err != nil {
 			return err
 		}
 		stat.Date = day.Format("2006-01-02")
+		windowBytes += stat.Bytes
 		days = append(days, stat)
 	}
 	if err := rows.Err(); err != nil {
-		return err
-	}
-
-	var windowBytes, totalBytes int64
-	for _, d := range days {
-		windowBytes += d.Bytes
-	}
-	err = utils.DB.QueryRow(
-		r.Context(),
-		`SELECT COALESCE(SUM(COALESCE(size, 0)), 0) FROM media WHERE user_id = $1`,
-		userID,
-	).Scan(&totalBytes)
-	if err != nil {
 		return err
 	}
 

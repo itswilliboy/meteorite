@@ -49,7 +49,7 @@ services:
       - database:/var/lib/postgresql/data
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/silo:RELEASE.2026-10-26T00-00-00Z
     restart: unless-stopped
     command: server /data --console-address ":9001"
     ports:
@@ -60,7 +60,7 @@ services:
       - MINIO_ROOT_PASSWORD=minioadmin
       - MINIO_REGION=eu-north-1
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "mcli", "ready", "local"]
       interval: 1s
       timeout: 5s
       retries: 10

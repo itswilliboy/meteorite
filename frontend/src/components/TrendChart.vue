@@ -6,7 +6,7 @@ const {
   labels,
   values,
   variant = "area",
-  formatValue = (v: number) => v.toLocaleString("en-GB"),
+  formatValue = (v: number) => v.toLocaleString("en-GB")
 } = defineProps<{
   labels: string[]
   values: number[]
@@ -28,7 +28,17 @@ const points = computed(() =>
   })
 )
 
-const linePath = computed(() => points.value.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" "))
+// control points sit halfway between neighbours at each point's own height, so the curve is smooth and never overshoots
+const linePath = computed(() =>
+  points.value
+    .map((p, i, all) => {
+      if (i === 0) return `M ${p.x} ${p.y}`
+      const prev = all[i - 1]
+      const mid = (prev.x + p.x) / 2
+      return `C ${mid} ${prev.y}, ${mid} ${p.y}, ${p.x} ${p.y}`
+    })
+    .join(" ")
+)
 
 const areaPath = computed(() => {
   if (points.value.length === 0) return ""
@@ -57,7 +67,13 @@ const formatLabel = (iso: string) => format(parseISO(iso), "MMM d")
 
       <template v-if="variant === 'area'">
         <path :d="areaPath" fill="url(#trend-fill)" />
-        <path :d="linePath" fill="none" class="stroke-primary" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        <path
+          :d="linePath"
+          fill="none"
+          class="stroke-primary"
+          stroke-width="2"
+          stroke-linejoin="round"
+          stroke-linecap="round" />
       </template>
 
       <template v-else>
