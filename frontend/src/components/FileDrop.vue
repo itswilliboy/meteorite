@@ -55,7 +55,7 @@ const handleDrop = (ev: DragEvent) => {
       <p class="text-muted text-xs sm:text-sm">
         <span class="text-primary font-semibold pointer-coarse:hidden">Click to upload</span>
         <span class="text-primary hidden font-semibold pointer-coarse:inline">Tap to upload</span>
-        <span class="pointer-coarse:hidden">or drag and drop</span>
+        <span class="pointer-coarse:hidden"> or drag and drop</span>
       </p>
     </template>
     <template v-else>
@@ -63,7 +63,7 @@ const handleDrop = (ev: DragEvent) => {
       <p class="text-muted text-xs leading-tight sm:text-sm">
         <span class="text-primary font-semibold pointer-coarse:hidden">Click to upload</span>
         <span class="text-primary hidden font-semibold pointer-coarse:inline">Tap to upload</span>
-        <span class="pointer-coarse:hidden">or drag and drop</span>
+        <span class="mt-0.5 block pointer-coarse:hidden">or drag and drop</span>
       </p>
       <p class="text-muted mt-1 hidden text-xs opacity-70 sm:block">Multiple files supported</p>
     </template>
