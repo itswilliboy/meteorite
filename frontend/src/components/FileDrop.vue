@@ -53,15 +53,17 @@ const handleDrop = (ev: DragEvent) => {
     <template v-else-if="compact">
       <LucideUpload class="text-muted size-5" />
       <p class="text-muted text-xs sm:text-sm">
-        <span class="text-primary font-semibold">Click to upload</span>
-        or drag and drop
+        <span class="text-primary font-semibold pointer-coarse:hidden">Click to upload</span>
+        <span class="text-primary hidden font-semibold pointer-coarse:inline">Tap to upload</span>
+        <span class="pointer-coarse:hidden">or drag and drop</span>
       </p>
     </template>
     <template v-else>
       <LucideUpload class="text-muted mb-2 size-7 sm:size-8" />
       <p class="text-muted text-xs leading-tight sm:text-sm">
-        <span class="text-primary font-semibold">Click to upload</span>
-        or drag and drop
+        <span class="text-primary font-semibold pointer-coarse:hidden">Click to upload</span>
+        <span class="text-primary hidden font-semibold pointer-coarse:inline">Tap to upload</span>
+        <span class="pointer-coarse:hidden">or drag and drop</span>
       </p>
       <p class="text-muted mt-1 hidden text-xs opacity-70 sm:block">Multiple files supported</p>
     </template>

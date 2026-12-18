@@ -6,7 +6,7 @@ const { toasts, pop } = useToaster()
 </script>
 
 <template>
-  <TransitionGroup name="list" tag="div" class="absolute top-4 right-4 z-[999] flex flex-col gap-2">
+  <TransitionGroup name="list" tag="div" class="pointer-events-none fixed inset-x-4 top-4 z-[999] flex flex-col items-center gap-2 *:pointer-events-auto sm:inset-x-auto sm:right-4 sm:items-end">
     <Toast v-for="toast in toasts" :toast="toast" :key="toast.id" @dismiss="id => pop(id)" />
   </TransitionGroup>
   <slot />

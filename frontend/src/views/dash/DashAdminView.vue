@@ -213,10 +213,10 @@ const submitCreateUser = async (e: Event) => {
 
     <!-- Users -->
     <section>
-      <div class="mb-3 flex items-center justify-between gap-3">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-bold">Users</h2>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <PaginationControls
             v-if="response"
             :page="response.page"

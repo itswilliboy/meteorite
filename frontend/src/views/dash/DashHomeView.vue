@@ -136,7 +136,7 @@ const stats = [
 
             <!-- Hover overlay -->
             <div
-              class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/60 to-transparent p-2 pt-6 opacity-0 transition group-hover:opacity-100">
+              class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/60 to-transparent p-2 pt-6 opacity-0 transition group-hover:opacity-100 pointer-coarse:opacity-100">
               <span class="truncate text-xs font-medium text-white">{{ image.id }}</span>
               <span class="shrink-0 text-xs text-white/80">{{ image.views }} views</span>
             </div>

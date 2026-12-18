@@ -297,7 +297,7 @@ const gridSizeOptions: { value: GridSize; icon: typeof Grid2x2Icon; title: strin
   { value: "small", icon: Grid3x3Icon, title: "Compact grid" }
 ]
 const gridClasses: Record<GridSize, string> = {
-  large: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5",
+  large: "grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5",
   medium: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8",
   small: "grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 2xl:grid-cols-12"
 }
@@ -375,6 +375,7 @@ watch(
 const resetDragState = () => {
   window.removeEventListener("pointermove", onGridPointerMove)
   window.removeEventListener("pointerup", onGridPointerUp)
+  window.removeEventListener("pointercancel", resetDragState)
   if (rafId !== null) {
     cancelAnimationFrame(rafId)
     rafId = null
@@ -436,6 +437,8 @@ const dragStart = ref<{ x: number; y: number } | null>(null)
 const dragCurrent = ref<{ x: number; y: number } | null>(null)
 const isDragging = ref(false)
 const dragPendingId = ref<string | null>(null)
+// touch/pen: no marquee, a drag is a scroll and only a tap toggles
+const isTouchGesture = ref(false)
 const dragSnapshot = ref<Set<string>>(new Set())
 let rafId: number | null = null
 
@@ -473,6 +476,10 @@ const onGridPointerMove = (e: PointerEvent) => {
     const dx = e.clientX - dragStart.value.x
     const dy = e.clientY - dragStart.value.y
     if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+    if (isTouchGesture.value) {
+      resetDragState()
+      return
+    }
     isDragging.value = true
   }
 
@@ -488,7 +495,7 @@ const onGridPointerUp = () => {
     updateMarqueeSelection()
   } else if (dragPendingId.value) {
     toggleSingle(dragPendingId.value)
-  } else {
+  } else if (!isTouchGesture.value) {
     selected.value.clear()
     selectedSizes.value.clear()
   }
@@ -510,7 +517,9 @@ const onGridPointerDown = (e: PointerEvent) => {
     return
   }
 
-  e.preventDefault()
+  isTouchGesture.value = e.pointerType !== "mouse"
+  // preventing default on touch would block native scrolling
+  if (!isTouchGesture.value) e.preventDefault()
   dragStart.value = { x: e.clientX, y: e.clientY }
   dragCurrent.value = { x: e.clientX, y: e.clientY }
   dragPendingId.value = id
@@ -519,6 +528,7 @@ const onGridPointerDown = (e: PointerEvent) => {
 
   window.addEventListener("pointermove", onGridPointerMove)
   window.addEventListener("pointerup", onGridPointerUp)
+  window.addEventListener("pointercancel", resetDragState)
 }
 
 onBeforeUnmount(resetDragState)
@@ -699,7 +709,7 @@ const uploadFiles = async (files: File[]) => {
           @dragleave="onBreadcrumbDragLeave(crumb.id)"
           @drop.prevent="onBreadcrumbDrop($event, crumb.id, crumb.name)"
           :class="[
-            'truncate rounded-md px-1.5 py-0.5 font-medium transition hover:cursor-pointer',
+            'max-w-48 truncate rounded-md px-1.5 py-0.5 font-medium transition hover:cursor-pointer',
             isBreadcrumbDragOver(crumb.id)
               ? 'ring-primary bg-primary/10 text-foreground ring-2 ring-inset'
               : 'text-muted hover:text-foreground',
@@ -714,7 +724,7 @@ const uploadFiles = async (files: File[]) => {
       <select
         v-model="sort"
         @change="onSortChange"
-        class="border-border bg-surface text-muted hover:text-foreground rounded-lg border px-3 py-2 text-sm font-medium transition hover:cursor-pointer">
+        class="border-border bg-surface text-muted hover:text-foreground w-full rounded-lg border px-3 py-2 text-base font-medium transition hover:cursor-pointer sm:w-auto sm:text-sm">
         <option v-for="opt in sortOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
       </select>
 
@@ -763,37 +773,42 @@ const uploadFiles = async (files: File[]) => {
       <button
         v-if="!selectMode"
         @click="newFolderDialogOpen = true"
-        class="border-border bg-surface text-muted hover:bg-surface-2 hover:text-foreground flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition hover:cursor-pointer">
+        title="New folder"
+        aria-label="New folder"
+        class="border-border bg-surface text-muted hover:bg-surface-2 hover:text-foreground flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-sm font-medium transition hover:cursor-pointer sm:px-3">
         <FolderPlusIcon :size="16" />
-        New folder
+        <span class="hidden sm:inline">New folder</span>
       </button>
 
       <button
         @click="toggleSelectMode"
+        :title="selectMode ? 'Cancel' : 'Select'"
+        :aria-label="selectMode ? 'Cancel' : 'Select'"
         :class="[
-          'flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition hover:cursor-pointer',
+          'flex items-center gap-1.5 rounded-lg border py-2 text-sm font-medium transition hover:cursor-pointer sm:px-3',
           selectMode
-            ? 'bg-primary border-primary text-white'
-            : 'border-border bg-surface text-muted hover:bg-surface-2 hover:text-foreground'
+            ? 'bg-primary border-primary px-3 text-white'
+            : 'border-border bg-surface text-muted hover:bg-surface-2 hover:text-foreground px-2.5'
         ]">
         <XIcon v-if="selectMode" :size="16" />
         <ListChecksIcon v-else :size="16" />
-        {{ selectMode ? "Cancel" : "Select" }}
+        <span :class="!selectMode && 'hidden sm:inline'">{{ selectMode ? "Cancel" : "Select" }}</span>
       </button>
     </div>
 
     <Transition>
       <div
         v-if="selectMode"
-        class="bg-surface border-border mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
-        <div class="flex items-center gap-3">
+        class="bg-surface border-border sticky top-2 z-30 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 shadow-lg">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <label class="flex items-center gap-2 text-sm font-medium hover:cursor-pointer">
             <input
               type="checkbox"
               :checked="allSelectedLoaded"
               @change="toggleSelectAllLoaded"
               class="accent-primary size-4" />
-            Select all loaded
+            <span class="sm:hidden">All</span>
+            <span class="hidden sm:inline">Select all loaded</span>
           </label>
           <span class="text-muted text-sm">
             {{ selected.size }} selected
@@ -801,12 +816,12 @@ const uploadFiles = async (files: File[]) => {
           </span>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex w-full items-center gap-2 *:flex-1 sm:w-auto sm:*:flex-none">
           <Button variant="secondary" :icon="MoveIcon" :disabled="selected.size === 0" @click="moveDialogOpen = true">
             Move
           </Button>
           <Button variant="danger" :icon="Trash2Icon" :disabled="selected.size === 0" @click="bulkConfirmOpen = true">
-            Delete selected
+            Delete<span class="hidden sm:inline">&nbsp;selected</span>
           </Button>
         </div>
       </div>

@@ -94,7 +94,7 @@ const onContextMenu = (e: MouseEvent) => {
     <button
       v-if="!selectable"
       @click.stop="onMenuButtonClick"
-      class="absolute top-2 right-2 z-10 grid size-7 place-items-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 hover:cursor-pointer hover:bg-black/60">
+      class="absolute top-2 right-2 z-10 grid size-7 place-items-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 pointer-coarse:opacity-100 hover:cursor-pointer hover:bg-black/60">
       <MoreVerticalIcon :size="16" />
     </button>
     <div
@@ -128,7 +128,9 @@ const onContextMenu = (e: MouseEvent) => {
       <div class="mt-0.5 flex items-center justify-between gap-2 text-[11px] font-medium text-white/70">
         <span class="truncate">{{ formatDistance(new Date(), new Date(image.date)).replace("about ", "") }} ago</span>
         <span class="shrink-0">
-          {{ image.views }} views &middot; {{ image.mimetype.split("/")[1].toUpperCase() }} &middot;
+          <span class="hidden sm:inline">
+            {{ image.views }} views &middot; {{ image.mimetype.split("/")[1].toUpperCase() }} &middot;
+          </span>
           {{ formatBytes(image.size) }}
         </span>
       </div>

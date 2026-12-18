@@ -71,22 +71,35 @@ defineProps<{ title: string; className?: string }>()
     <aside>
       <nav
         :class="[
-          'border-border bg-surface fixed top-0 left-0 z-50 flex h-screen w-16 flex-col items-center justify-between border-r py-10 transition-transform duration-200 sm:sticky sm:translate-x-0',
+          'border-border bg-surface fixed top-0 left-0 z-50 flex h-dvh w-60 flex-col justify-between border-r px-2 py-6 transition-transform duration-200 sm:sticky sm:w-16 sm:translate-x-0 sm:items-center sm:px-0 sm:py-10',
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         ]">
         <div class="item">
-          <router-link :to="item.to" v-for="item in upperButtons" :key="item.to" @click="mobileNavOpen = false">
-            <component :is="item.icon" :size="24" />
+          <router-link
+            :to="item.to"
+            v-for="item in upperButtons"
+            :key="item.to"
+            :title="item.name"
+            @click="mobileNavOpen = false">
+            <component :is="item.icon" :size="24" class="shrink-0" />
+            <span class="sm:hidden">{{ item.name }}</span>
           </router-link>
         </div>
 
         <div class="item">
-          <router-link :to="item.to" v-for="item in lowerButtons" :key="item.to" @click="mobileNavOpen = false">
-            <component :is="item.icon" :size="24" />
+          <router-link
+            :to="item.to"
+            v-for="item in lowerButtons"
+            :key="item.to"
+            :title="item.name"
+            @click="mobileNavOpen = false">
+            <component :is="item.icon" :size="24" class="shrink-0" />
+            <span class="sm:hidden">{{ item.name }}</span>
           </router-link>
 
-          <div @click="logOut">
-            <LogOut :size="24" class="rotate-180 rounded-lg" />
+          <div @click="logOut" title="Log out">
+            <LogOut :size="24" class="shrink-0 rotate-180 rounded-lg" />
+            <span class="sm:hidden">Log out</span>
           </div>
         </div>
       </nav>
@@ -122,7 +135,7 @@ defineProps<{ title: string; className?: string }>()
 
   a,
   div {
-    @apply m-1 flex items-center justify-center rounded-xl p-2;
+    @apply m-1 flex items-center justify-start gap-3 rounded-xl px-3 py-2.5 text-sm font-medium sm:justify-center sm:p-2;
 
     &:hover {
       @apply cursor-pointer bg-black/3 dark:bg-white/6;

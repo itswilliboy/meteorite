@@ -29,11 +29,12 @@ const open = ref(false)
 const rawPosition = ref({ x: 0, y: 0 })
 
 const MENU_WIDTH = 192
-const MENU_HEIGHT = 256
+// rows are taller on touch screens (pointer-coarse:py-3)
+const menuHeight = () => (window.matchMedia("(pointer: coarse)").matches ? 340 : 280)
 
 const position = computed(() => ({
-  x: Math.min(rawPosition.value.x, window.innerWidth - MENU_WIDTH - 8),
-  y: Math.min(rawPosition.value.y, window.innerHeight - MENU_HEIGHT - 8)
+  x: Math.max(8, Math.min(rawPosition.value.x, window.innerWidth - MENU_WIDTH - 8)),
+  y: Math.max(8, Math.min(rawPosition.value.y, window.innerHeight - menuHeight() - 8))
 }))
 
 const openAt = (x: number, y: number) => {
@@ -78,19 +79,19 @@ const downloadFile = () => {
         :href="image.url"
         target="_blank"
         @click="close"
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <SquareArrowOutUpRightIcon :size="14" />
         Open
       </a>
       <button
         @click="copyToClipboard"
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <CopyIcon :size="14" />
         Copy link
       </button>
       <button
         @click="downloadFile"
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <DownloadIcon :size="14" />
         Download
       </button>
@@ -104,7 +105,7 @@ const downloadFile = () => {
             close()
           }
         "
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <PencilIcon :size="14" />
         Rename
       </button>
@@ -115,7 +116,7 @@ const downloadFile = () => {
             close()
           }
         "
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <CheckSquareIcon :size="14" />
         Select
       </button>
@@ -126,7 +127,7 @@ const downloadFile = () => {
             close()
           }
         "
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <MoveIcon :size="14" />
         Move to folder
       </button>
@@ -140,7 +141,7 @@ const downloadFile = () => {
             close()
           }
         "
-        class="text-danger hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left hover:cursor-pointer">
+        class="text-danger hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left hover:cursor-pointer">
         <Trash2Icon :size="14" />
         Delete
       </button>

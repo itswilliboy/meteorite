@@ -34,11 +34,13 @@ const menuPanelRef = useTemplateRef<HTMLElement>("menuPanelRef")
 const menuPosition = ref({ x: 0, y: 0 })
 
 const MENU_WIDTH = 144
+// rows are taller on touch screens (pointer-coarse:py-3)
+const menuHeight = () => (window.matchMedia("(pointer: coarse)").matches ? 200 : 170)
 
 const openMenuAt = (x: number, y: number) => {
   menuPosition.value = {
-    x: Math.min(x, window.innerWidth - MENU_WIDTH - 8),
-    y: Math.min(y, window.innerHeight - 8)
+    x: Math.max(8, Math.min(x, window.innerWidth - MENU_WIDTH - 8)),
+    y: Math.max(8, Math.min(y, window.innerHeight - menuHeight() - 8))
   }
   menuOpen.value = true
 }
@@ -129,7 +131,7 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
       v-if="!selectable"
       ref="menuButtonRef"
       @click.stop="openMenuFromButton"
-      class="text-muted absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 hover:cursor-pointer hover:bg-black/10 dark:hover:bg-white/10">
+      class="text-muted absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 pointer-coarse:opacity-100 hover:cursor-pointer hover:bg-black/10 dark:hover:bg-white/10">
       <MoreVerticalIcon :size="16" />
     </button>
   </div>
@@ -170,7 +172,7 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
       v-if="!selectable"
       ref="menuButtonRef"
       @click.stop="openMenuFromButton"
-      class="text-muted grid size-8 shrink-0 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 hover:cursor-pointer hover:bg-black/10 dark:hover:bg-white/10">
+      class="text-muted grid size-8 shrink-0 place-items-center rounded-full opacity-0 transition group-hover:opacity-100 pointer-coarse:opacity-100 hover:cursor-pointer hover:bg-black/10 dark:hover:bg-white/10">
       <MoreVerticalIcon :size="16" />
     </button>
   </div>
@@ -188,7 +190,7 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
             emit('rename')
           }
         "
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left text-sm hover:cursor-pointer">
         <PencilIcon :size="14" />
         Rename
       </button>
@@ -199,7 +201,7 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
             emit('select', folder.id)
           }
         "
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left text-sm hover:cursor-pointer">
         <CheckSquareIcon :size="14" />
         Select
       </button>
@@ -210,7 +212,7 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
             emit('move', folder.id)
           }
         "
-        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:cursor-pointer">
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left text-sm hover:cursor-pointer">
         <MoveIcon :size="14" />
         Move to folder
       </button>
@@ -224,7 +226,7 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
             emit('delete')
           }
         "
-        class="text-danger hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:cursor-pointer">
+        class="text-danger hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left text-sm hover:cursor-pointer">
         <Trash2Icon :size="14" />
         Delete
       </button>

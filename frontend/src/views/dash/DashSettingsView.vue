@@ -266,7 +266,7 @@ const formatDate = (date: Date | string): string =>
         <div v-for="pk in passkeys" :key="pk.id" class="flex items-center justify-between gap-3 py-3">
           <div class="min-w-0">
             <p class="truncate text-sm font-semibold">{{ pk.name }}</p>
-            <p class="text-muted text-xs">{{ pk.id }}</p>
+            <p class="text-muted truncate text-xs" :title="pk.id">{{ pk.id }}</p>
             <p class="text-muted text-xs">Added {{ formatDate(pk.created_at) }}</p>
           </div>
 
@@ -284,7 +284,7 @@ const formatDate = (date: Date | string): string =>
           v-model="newPasskeyName"
           type="text"
           placeholder="e.g. MacBook"
-          class="border-border bg-surface-2 text-foreground focus:border-primary focus:ring-primary/20 w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 sm:flex-1" />
+          class="border-border bg-surface-2 text-foreground focus:border-primary focus:ring-primary/20 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:flex-1 sm:text-sm" />
 
         <Button :icon="Plus" :loading="addingPasskey" class="w-full sm:w-auto" @click="addPasskey">
           {{ addingPasskey ? "Waiting for passkey..." : "Add a passkey" }}

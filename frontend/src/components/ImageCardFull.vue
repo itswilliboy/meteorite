@@ -108,21 +108,24 @@ const emit = defineEmits<{
 
       <button
         @click="$emit('dismiss')"
-        class="absolute top-4 left-4 z-40 grid size-9 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60">
+        class="absolute top-4 left-4 z-[55] grid size-9 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60">
         <XIcon :size="18" />
       </button>
 
       <Transition name="panel" appear>
-        <div class="z-50 flex h-[92%] w-[95%] flex-col gap-3 lg:grid lg:h-5/6 lg:grid-cols-10 lg:grid-rows-1 lg:gap-4">
+        <!-- mobile: full-screen scrollable sheet (media, then details); lg: side-by-side panels -->
+        <div
+          @click.self="$emit('dismiss')"
+          class="z-50 flex h-full w-full flex-col gap-3 overflow-y-auto overscroll-contain p-3 pt-16 lg:grid lg:h-5/6 lg:w-[95%] lg:grid-cols-10 lg:grid-rows-1 lg:gap-4 lg:overflow-visible lg:p-0">
           <div
             :class="[
-              'bg-surface border-border/60 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border shadow-2xl lg:col-span-8',
+              'bg-surface border-border/60 flex h-[62dvh] min-h-0 shrink-0 items-center justify-center overflow-hidden rounded-2xl border shadow-2xl lg:col-span-8 lg:h-auto',
               isImage && 'bg-[url(/grid.svg)] bg-size-[auto_250px] bg-center bg-repeat lg:bg-size-[auto_350px]'
             ]">
             <ImageOrVideo :image="image" :preview="false" />
           </div>
           <div
-            class="bg-surface border-border/60 relative flex max-h-[45%] min-h-0 shrink-0 flex-col rounded-2xl border p-5 shadow-2xl lg:col-span-2 lg:h-full lg:max-h-none">
+            class="bg-surface border-border/60 relative flex shrink-0 flex-col rounded-2xl border p-5 shadow-2xl lg:col-span-2 lg:h-full lg:min-h-0">
             <div class="flex w-full items-center gap-2">
               <FileVideoIcon v-if="isVideo" class="text-muted size-6 shrink-0" />
               <FileMusicIcon v-else-if="isAudio" class="text-muted size-6 shrink-0" />

@@ -80,7 +80,7 @@ useKeydown(e => {
             type="text"
             maxlength="255"
             :placeholder="placeholder"
-            class="border-border bg-surface-2 text-foreground focus:border-primary mt-4 w-full rounded-lg border px-3 py-2.5 text-sm outline-none" />
+            class="border-border bg-surface-2 text-foreground focus:border-primary mt-4 w-full rounded-lg border px-3 py-2.5 text-base outline-none sm:text-sm" />
 
           <div
             class="mt-6 grid w-full grid-cols-2 gap-2 text-center *:flex *:cursor-pointer *:items-center *:justify-center *:gap-1.5 *:rounded-xl *:p-3 *:text-sm *:font-semibold *:transition *:hover:opacity-90">

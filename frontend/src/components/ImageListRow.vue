@@ -140,7 +140,7 @@ const onContextMenu = (e: MouseEvent) => {
     <button
       v-if="!selectable"
       @click.stop="onMenuButtonClick"
-      class="text-muted hover:bg-surface-2 hover:text-foreground grid size-8 shrink-0 place-items-center rounded-full opacity-0 transition-opacity duration-200 group-hover:opacity-100 hover:cursor-pointer">
+      class="text-muted hover:bg-surface-2 hover:text-foreground grid size-8 shrink-0 place-items-center rounded-full opacity-0 transition-opacity duration-200 group-hover:opacity-100 pointer-coarse:opacity-100 hover:cursor-pointer">
       <MoreVerticalIcon :size="16" />
     </button>
   </div>
