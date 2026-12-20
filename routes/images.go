@@ -121,6 +121,12 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 		filename = &name
 	}
 
+	if stripped, err := utils.StripMetadata(data, mtype.String(), mtype.Extension()); err != nil {
+		log.Printf("Error stripping metadata from %s: %v\n", id, err)
+	} else {
+		data = stripped
+	}
+
 	meta := extractMediaMetadata(data, category, mtype.Extension())
 
 	if err := utils.PutObject(r.Context(), utils.MediaBucket, id, data, mtype.String()); err != nil {
