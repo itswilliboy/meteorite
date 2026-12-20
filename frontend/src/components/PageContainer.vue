@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import clsx from "clsx"
-import { LayoutDashboard, Images, Link, Server, Settings, LogOut, Menu, X } from "lucide-vue-next"
+import { LayoutDashboard, Images, Link, Server, Settings, LogOut, Menu, X, History } from "lucide-vue-next"
 import type { FunctionalComponent } from "vue"
 import { computed, ref } from "vue"
 
 import { useRouter } from "vue-router"
 import useClient from "@/composables/useClient"
 import useAuth from "@/composables/useAuth"
+import ChangelogDialog from "./ChangelogDialog.vue"
 
 const client = useClient()
 const router = useRouter()
@@ -20,6 +21,10 @@ const logOut = async () => {
 }
 
 type ButtonT = { name: string; to: string; icon: FunctionalComponent }
+type LowerButtonT = { name: string; icon: FunctionalComponent; adminOnly: boolean } & (
+  | { to: string; onClick?: never }
+  | { to?: never; onClick: () => void }
+)
 
 const upperButtons = [
   {
@@ -39,12 +44,18 @@ const upperButtons = [
   }
 ] satisfies ButtonT[]
 
-const allLowerButtons = [
+const allLowerButtons: LowerButtonT[] = [
   {
     name: "Admin Dashboard",
     to: "/dash/admin",
     icon: Server,
     adminOnly: true
+  },
+  {
+    name: "Changelog",
+    icon: History,
+    adminOnly: false,
+    onClick: () => openChangelog()
   },
   {
     name: "Settings",
@@ -57,12 +68,20 @@ const allLowerButtons = [
 const lowerButtons = computed(() => allLowerButtons.filter(b => !b.adminOnly || currentUser.value?.admin))
 
 const mobileNavOpen = ref(false)
+const changelogOpen = ref(false)
+
+const openChangelog = () => {
+  changelogOpen.value = true
+  mobileNavOpen.value = false
+}
 
 defineProps<{ title: string; className?: string }>()
 </script>
 
 <template>
   <div class="flex">
+    <ChangelogDialog v-if="changelogOpen" @dismiss="changelogOpen = false" />
+
     <div
       v-if="mobileNavOpen"
       @click="mobileNavOpen = false"
@@ -87,15 +106,16 @@ defineProps<{ title: string; className?: string }>()
         </div>
 
         <div class="item">
-          <router-link
-            :to="item.to"
-            v-for="item in lowerButtons"
-            :key="item.to"
-            :title="item.name"
-            @click="mobileNavOpen = false">
-            <component :is="item.icon" :size="24" class="shrink-0" />
-            <span class="sm:hidden">{{ item.name }}</span>
-          </router-link>
+          <template v-for="item in lowerButtons" :key="item.name">
+            <router-link v-if="item.to" :to="item.to" :title="item.name" @click="mobileNavOpen = false">
+              <component :is="item.icon" :size="24" class="shrink-0" />
+              <span class="sm:hidden">{{ item.name }}</span>
+            </router-link>
+            <div v-else @click="item.onClick" :title="item.name">
+              <component :is="item.icon" :size="24" class="shrink-0" />
+              <span class="sm:hidden">{{ item.name }}</span>
+            </div>
+          </template>
 
           <div @click="logOut" title="Log out">
             <LogOut :size="24" class="shrink-0 rotate-180 rounded-lg" />
