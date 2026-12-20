@@ -13,10 +13,12 @@ import { formatBytes } from "@/utils/format"
 import { Images, Upload, HardDrive, Gauge, ArrowUpRight, ImageOff } from "lucide-vue-next"
 import { RouterLink } from "vue-router"
 import type { DashboardStats, DashboardTimeseries, Image } from "@/utils/type"
+import useAuth from "@/composables/useAuth"
 
 defineOptions({ name: "DashHomeView" })
 
 const client = useClient()
+const { user } = useAuth()
 const mediaVersion = useMediaVersion()
 
 const data = ref<Option<DashboardStats>>(null)
@@ -60,6 +62,14 @@ const storageValues = computed(() => {
   })
 })
 
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 5) return "Good night"
+  if (hour < 12) return "Good morning"
+  if (hour < 18) return "Good afternoon"
+  return "Good evening"
+})
+
 const stats = [
   { key: "total_images", label: "Total Images", icon: Images, format: (v: number) => v.toLocaleString("en-GB") },
   { key: "monthly_uploads", label: "Monthly Uploads", icon: Upload, format: (v: number) => v.toLocaleString("en-GB") },
@@ -69,7 +79,7 @@ const stats = [
 </script>
 
 <template>
-  <PageContainer title="Dashboard" className="space-y-6">
+  <PageContainer :title="`${greeting}${user?.name ? `, ${user.name}` : ''}`" className="space-y-6">
     <!-- Stats -->
     <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <StatCard
