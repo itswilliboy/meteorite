@@ -4,7 +4,11 @@ import type { Component } from "vue"
 import type { Colour } from "@/utils/type.ts"
 import { XIcon } from "lucide-vue-next"
 
-const { title = "Are you sure?", confirmColour } = defineProps<{
+const {
+  title = "Are you sure?",
+  confirmColour,
+  confirmAction
+} = defineProps<{
   title?: string
   description?: string
   confirmText: string
@@ -25,7 +29,17 @@ const emit = defineEmits<{
   dismiss: []
 }>()
 
-const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
+let confirmed = false
+
+const { open, close, afterLeave } = useModalClose(() => {
+  if (confirmed) confirmAction()
+  emit("dismiss")
+})
+
+const confirm = () => {
+  confirmed = true
+  close()
+}
 </script>
 
 <template>
@@ -48,14 +62,7 @@ const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
               <XIcon class="size-4" />
               Cancel
             </button>
-            <button
-              :class="[colour, 'text-white']"
-              @click="
-                () => {
-                  confirmAction()
-                  close()
-                }
-              ">
+            <button :class="[colour, 'text-white']" @click="confirm">
               <component :is="confirmIcon" class="size-4" />
               {{ confirmText }}
             </button>

@@ -46,10 +46,13 @@ const downloadFile = () => {
   window.location.href = url.toString()
 }
 
+let deleted = false
+
 const deleteImage = () => {
   client.deleteImage(image.id)
-  emit("pop", image.id)
   push({ title: `Deleted ${image.id}`, delay: 4000, colour: "info" })
+  deleted = true
+  close()
 }
 
 const channelLabel = (channels: number): string => {
@@ -101,7 +104,10 @@ const emit = defineEmits<{
   move: [id: string]
 }>()
 
-const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
+const { open, close, afterLeave } = useModalClose(() => {
+  if (deleted) emit("pop", image.id)
+  emit("dismiss")
+})
 </script>
 
 <template>
