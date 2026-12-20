@@ -288,8 +288,20 @@ func serveCoverArt(w http.ResponseWriter, r *http.Request, user, mediaID string)
 		return nil
 	}
 
-	coverArt, err := utils.GetObject(r.Context(), utils.CoversBucket, mediaID)
+	width := r.URL.Query().Get("width")
+	if width == "" {
+		width = "512"
+	}
+
+	return serveThumbnail(w, r, utils.CoversBucket, mediaID, width)
+}
+
+func serveThumbnail(w http.ResponseWriter, r *http.Request, bucket, mediaID, width string) error {
+	thumb, err := utils.GetThumbnail(r.Context(), bucket, mediaID, width)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
 		if utils.IsNotFound(err) {
 			utils.WriteCodeError(w, http.StatusNotFound)
 			return nil
@@ -297,22 +309,9 @@ func serveCoverArt(w http.ResponseWriter, r *http.Request, user, mediaID string)
 		return err
 	}
 
-	width := r.URL.Query().Get("width")
-	if width == "" {
-		width = "512"
-	}
-
-	resized, contentType, err := utils.ResizeAndEncode(r.Context(), coverArt, width)
-	if err != nil {
-		if errors.Is(err, context.Canceled) {
-			return nil
-		}
-		return err
-	}
-
-	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Type", thumb.ContentType)
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(resized))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(thumb.Data))
 	return nil
 }
 
@@ -344,6 +343,18 @@ func serveMedia(w http.ResponseWriter, r *http.Request, user, id, mediaID string
 		return utils.NotFoundIfNoRows(err, http.StatusText(http.StatusNotFound))
 	}
 
+	if wantDownload {
+		name := id
+		if filename != nil && *filename != "" {
+			name = *filename
+		}
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+	}
+
+	if width := r.URL.Query().Get("width"); width != "" {
+		return serveThumbnail(w, r, utils.MediaBucket, mediaID, width)
+	}
+
 	imageData, err := utils.GetObject(r.Context(), utils.MediaBucket, mediaID)
 	if err != nil {
 		if utils.IsNotFound(err) {
@@ -353,31 +364,7 @@ func serveMedia(w http.ResponseWriter, r *http.Request, user, id, mediaID string
 		return err
 	}
 
-	if wantDownload {
-		name := id
-		if filename != nil && *filename != "" {
-			name = *filename
-		}
-		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
-	}
-
-	width := r.URL.Query().Get("width")
-
-	if width != "" {
-		resized, contentType, err := utils.ResizeAndEncode(r.Context(), imageData, width)
-		if err != nil {
-			if errors.Is(err, context.Canceled) {
-				return nil
-			}
-			return err
-		}
-
-		w.Header().Set("Content-Type", contentType)
-		imageData = resized
-	} else {
-		w.Header().Set("Content-Type", mimeType)
-	}
-
+	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(imageData))
 	return nil

@@ -16,9 +16,10 @@ import (
 )
 
 var (
-	S3           *s3.Client
-	MediaBucket  string
-	CoversBucket string
+	S3               *s3.Client
+	MediaBucket      string
+	CoversBucket     string
+	ThumbnailsBucket string
 )
 
 func newS3Client(ctx context.Context) (*s3.Client, error) {
@@ -69,12 +70,17 @@ func InitStorage() {
 
 	MediaBucket = os.Getenv("S3_BUCKET_MEDIA")
 	CoversBucket = os.Getenv("S3_BUCKET_COVERS")
+	ThumbnailsBucket = os.Getenv("S3_BUCKET_THUMBNAILS")
+	if ThumbnailsBucket == "" {
+		ThumbnailsBucket = MediaBucket + "-thumbs"
+	}
 
 	client, err := newS3Client(ctx)
 	CheckError(err)
 
 	CheckError(ensureBucket(ctx, client, MediaBucket))
 	CheckError(ensureBucket(ctx, client, CoversBucket))
+	CheckError(ensureBucket(ctx, client, ThumbnailsBucket))
 
 	S3 = client
 	log.Println("Initialized S3 storage")
@@ -131,6 +137,7 @@ func DeleteMediaObjects(ctx context.Context, id string, hasCover bool) {
 			log.Printf("Error deleting cover object %q: %v\n", id, err)
 		}
 	}
+	deleteThumbnails(ctx, id, hasCover)
 }
 
 func IsNotFound(err error) bool {
