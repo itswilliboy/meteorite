@@ -41,6 +41,7 @@ const copyToClipboard = async () => {
 const downloadFile = () => {
   const url = new URL(image.url)
   url.searchParams.set("download", "true")
+  url.searchParams.set("d", "true")
   window.location.href = url.toString()
 }
 

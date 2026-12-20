@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type PhotoMetadata struct {
@@ -90,8 +92,9 @@ func findEXIF(data []byte, mimeType string) []byte {
 			if marker == 0xDA || marker == 0xD9 {
 				return nil
 			}
-			end := i + 2 + int(binary.BigEndian.Uint16(data[i+2:]))
-			if end > len(data) {
+			length := int(binary.BigEndian.Uint16(data[i+2:]))
+			end := i + 2 + length
+			if length < 2 || end > len(data) {
 				return nil
 			}
 			if payload := data[i+4 : end]; marker == 0xE1 && bytes.HasPrefix(payload, []byte("Exif\x00\x00")) {
@@ -191,6 +194,15 @@ func (r *tiffReader) ascii(e tiffEntry) string {
 		return ""
 	}
 	s, _, _ := strings.Cut(string(e.value), "\x00")
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == utf8.RuneError:
+			return -1
+		case unicode.IsControl(r):
+			return ' '
+		}
+		return r
+	}, s)
 	return strings.TrimSpace(s)
 }
 

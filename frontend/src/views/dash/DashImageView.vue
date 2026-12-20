@@ -559,6 +559,7 @@ const downloadSelected = async () => {
   if (single) {
     const url = new URL(single.url)
     url.searchParams.set("download", "true")
+    url.searchParams.set("d", "true")
     window.location.href = url.toString()
     return
   }
