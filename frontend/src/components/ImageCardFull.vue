@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useModalClose } from "@/composables/useModalClose"
 import { useKeydown } from "@/composables/useKeydown"
 import { useMediaType } from "@/composables/useMediaType"
 import type { Image } from "@/utils/type"
@@ -90,7 +91,7 @@ const metadataRows = computed(() => {
 })
 
 useKeydown(e => {
-  if (e.key === "Escape") emit("dismiss")
+  if (e.key === "Escape") close()
 })
 
 const emit = defineEmits<{
@@ -99,6 +100,8 @@ const emit = defineEmits<{
   rename: [id: string]
   move: [id: string]
 }>()
+
+const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
 </script>
 
 <template>
@@ -114,20 +117,24 @@ const emit = defineEmits<{
         :confirm-icon="Trash2Icon"
         :confirm-action="() => deleteImage()" />
 
-      <Transition name="backdrop" appear>
-        <div class="absolute h-full w-full bg-black/70 backdrop-blur-sm" @click="$emit('dismiss')" />
+      <Transition name="backdrop" appear @after-leave="afterLeave">
+        <div v-if="open" class="absolute h-full w-full bg-black/70 backdrop-blur-sm" @click="close()" />
       </Transition>
 
-      <button
-        @click="$emit('dismiss')"
-        class="absolute top-4 left-4 z-[55] grid size-9 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60">
-        <XIcon :size="18" />
-      </button>
+      <Transition name="backdrop" appear>
+        <button
+          v-if="open"
+          @click="close()"
+          class="absolute top-4 left-4 z-[55] grid size-9 cursor-pointer place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/60">
+          <XIcon :size="18" />
+        </button>
+      </Transition>
 
       <Transition name="panel" appear>
         <!-- mobile: full-screen scrollable sheet (media, then details); lg: side-by-side panels -->
         <div
-          @click.self="$emit('dismiss')"
+          v-if="open"
+          @click.self="close()"
           class="z-50 flex h-full w-full flex-col gap-3 overflow-y-auto overscroll-contain p-3 pt-16 lg:grid lg:h-5/6 lg:w-[95%] lg:grid-cols-10 lg:grid-rows-1 lg:gap-4 lg:overflow-visible lg:p-0">
           <div
             :class="[

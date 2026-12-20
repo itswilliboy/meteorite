@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useModalClose } from "@/composables/useModalClose"
 import { useKeydown } from "@/composables/useKeydown"
 import { FolderPlusIcon, XIcon } from "lucide-vue-next"
 import { nextTick, ref, useTemplateRef, type Component } from "vue"
@@ -25,6 +26,8 @@ const emit = defineEmits<{
   dismiss: []
 }>()
 
+const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
+
 const name = ref(initialValue)
 const inputRef = useTemplateRef<HTMLInputElement>("input")
 
@@ -50,26 +53,27 @@ const submit = async () => {
   submitting.value = true
   try {
     await confirmAction(trimmed)
-    emit("dismiss")
+    close()
   } finally {
     submitting.value = false
   }
 }
 
 useKeydown(e => {
-  if (e.key === "Escape") emit("dismiss")
+  if (e.key === "Escape") close()
 })
 </script>
 
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-999 flex items-center justify-center p-4">
-      <Transition name="backdrop" appear>
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="$emit('dismiss')" />
+      <Transition name="backdrop" appear @after-leave="afterLeave">
+        <div v-if="open" class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="close()" />
       </Transition>
 
       <Transition name="panel" appear>
         <form
+          v-if="open"
           @submit.prevent="submit"
           class="bg-surface border-border/60 relative z-50 w-105 max-w-full rounded-2xl border p-6 shadow-2xl">
           <h1 class="text-2xl font-semibold">{{ title }}</h1>
@@ -84,7 +88,7 @@ useKeydown(e => {
 
           <div
             class="mt-6 grid w-full grid-cols-2 gap-2 text-center *:flex *:cursor-pointer *:items-center *:justify-center *:gap-1.5 *:rounded-xl *:p-3 *:text-sm *:font-semibold *:transition *:hover:opacity-90">
-            <button type="button" class="bg-surface-2 text-foreground" @click="$emit('dismiss')">
+            <button type="button" class="bg-surface-2 text-foreground" @click="close()">
               <XIcon class="size-4" />
               Cancel
             </button>

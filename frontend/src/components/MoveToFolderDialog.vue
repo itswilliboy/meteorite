@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useModalClose } from "@/composables/useModalClose"
 import useClient from "@/composables/useClient"
 import { useKeydown } from "@/composables/useKeydown"
 import type { BreadcrumbEntry, Folder } from "@/utils/type"
@@ -13,6 +14,8 @@ const emit = defineEmits<{
   dismiss: []
   moved: [folderId: string | null]
 }>()
+
+const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
 
 const client = useClient()
 
@@ -36,23 +39,25 @@ const load = async (folderId: string | null) => {
 onMounted(() => load(null))
 
 useKeydown(e => {
-  if (e.key === "Escape") emit("dismiss")
+  if (e.key === "Escape") close()
 })
 </script>
 
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-[999] flex items-center justify-center p-4">
-      <Transition name="backdrop" appear>
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="$emit('dismiss')" />
+      <Transition name="backdrop" appear @after-leave="afterLeave">
+        <div v-if="open" class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="close()" />
       </Transition>
 
       <Transition name="panel" appear>
-        <div class="bg-surface border-border/60 relative z-50 flex h-100 w-120 max-w-full flex-col rounded-2xl border p-6 shadow-2xl">
+        <div
+          v-if="open"
+          class="bg-surface border-border/60 relative z-50 flex h-100 w-120 max-w-full flex-col rounded-2xl border p-6 shadow-2xl">
           <div class="flex items-center justify-between gap-2">
             <h1 class="text-xl font-semibold">Move to folder</h1>
             <button
-              @click="$emit('dismiss')"
+              @click="close()"
               class="text-muted hover:bg-surface-2 hover:text-foreground grid size-8 shrink-0 place-items-center rounded-full transition hover:cursor-pointer">
               <XIcon :size="18" />
             </button>

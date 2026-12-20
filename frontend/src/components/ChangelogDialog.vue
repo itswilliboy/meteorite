@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useModalClose } from "@/composables/useModalClose"
 import { useKeydown } from "@/composables/useKeydown"
 import { formatDistance } from "date-fns"
 import { ExternalLinkIcon, LucideLoader2, XIcon } from "lucide-vue-next"
@@ -31,6 +32,8 @@ const emit = defineEmits<{
   dismiss: []
 }>()
 
+const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
+
 const commits = ref<Commit[] | null>(cachedCommits)
 const error = ref(false)
 
@@ -59,7 +62,7 @@ onMounted(async () => {
 })
 
 useKeydown(e => {
-  if (e.key === "Escape") emit("dismiss")
+  if (e.key === "Escape") close()
 })
 </script>
 
@@ -80,12 +83,13 @@ let cachedCommits: Commit[] | null = null
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-999 flex items-center justify-center p-4">
-      <Transition name="backdrop" appear>
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="emit('dismiss')" />
+      <Transition name="backdrop" appear @after-leave="afterLeave">
+        <div v-if="open" class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="close()" />
       </Transition>
 
       <Transition name="panel" appear>
         <div
+          v-if="open"
           class="bg-surface border-border/60 relative z-50 flex max-h-[80dvh] w-140 max-w-full flex-col rounded-2xl border p-6 shadow-2xl">
           <div class="flex items-center justify-between gap-4">
             <h1 class="text-2xl font-semibold">Changelog</h1>
@@ -93,7 +97,7 @@ let cachedCommits: Commit[] | null = null
               type="button"
               title="Close"
               class="text-muted hover:text-foreground rounded-lg p-1 hover:cursor-pointer"
-              @click="emit('dismiss')">
+              @click="close()">
               <XIcon class="size-5" />
             </button>
           </div>

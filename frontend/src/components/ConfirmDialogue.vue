@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useModalClose } from "@/composables/useModalClose"
 import type { Component } from "vue"
 import type { Colour } from "@/utils/type.ts"
 import { XIcon } from "lucide-vue-next"
@@ -20,26 +21,30 @@ const colourMap: Record<Colour, string> = {
 }
 const colour = colourMap[confirmColour]
 
-defineEmits<{
+const emit = defineEmits<{
   dismiss: []
 }>()
+
+const { open, close, afterLeave } = useModalClose(() => emit("dismiss"))
 </script>
 
 <template>
   <Teleport to="body">
     <div class="fixed inset-0 z-[999] flex items-center justify-center p-4">
-      <Transition name="backdrop" appear>
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="$emit('dismiss')" />
+      <Transition name="backdrop" appear @after-leave="afterLeave">
+        <div v-if="open" class="absolute inset-0 bg-black/70 backdrop-blur-sm" @click="close()" />
       </Transition>
 
       <Transition name="panel" appear>
-        <div class="bg-surface border-border/60 relative z-50 w-135 max-w-full rounded-2xl border p-6 shadow-2xl">
+        <div
+          v-if="open"
+          class="bg-surface border-border/60 relative z-50 w-135 max-w-full rounded-2xl border p-6 shadow-2xl">
           <h1 class="text-2xl font-semibold">{{ title }}</h1>
           <p v-if="description" class="text-muted mt-1.5 text-sm">{{ description }}</p>
 
           <div
             class="mt-6 grid w-full grid-cols-2 gap-2 text-center *:flex *:cursor-pointer *:items-center *:justify-center *:gap-1.5 *:rounded-xl *:p-3 *:text-sm *:font-semibold *:transition *:hover:opacity-90">
-            <button class="bg-surface-2 text-foreground" @click="$emit('dismiss')">
+            <button class="bg-surface-2 text-foreground" @click="close()">
               <XIcon class="size-4" />
               Cancel
             </button>
@@ -48,7 +53,7 @@ defineEmits<{
               @click="
                 () => {
                   confirmAction()
-                  $emit('dismiss')
+                  close()
                 }
               ">
               <component :is="confirmIcon" class="size-4" />
