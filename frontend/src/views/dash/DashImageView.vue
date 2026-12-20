@@ -552,6 +552,8 @@ const toggleSelectAllLoaded = () => {
 
 const downloading = ref(false)
 
+const actionButtonClass = "min-w-0 flex-col gap-1! px-2! text-xs! sm:flex-row sm:gap-1.5! sm:px-4! sm:text-sm!"
+
 const downloadSelected = async () => {
   const ids = [...selected.value]
 
@@ -564,6 +566,10 @@ const downloadSelected = async () => {
     return
   }
 
+  await downloadIds(ids)
+}
+
+const downloadIds = async (ids: string[]) => {
   downloading.value = true
   try {
     const { files, size } = await client.bulkDownloadCheck(ids)
@@ -574,7 +580,7 @@ const downloadSelected = async () => {
       delay: 4000
     })
   } catch (e) {
-    push({ title: e instanceof HTTPException ? e.message : "Could not download selection", colour: "danger", delay: 6000 })
+    push({ title: e instanceof HTTPException ? e.message : "Could not download", colour: "danger", delay: 6000 })
   } finally {
     downloading.value = false
   }
@@ -849,20 +855,31 @@ const uploadFiles = async (files: File[]) => {
           </span>
         </div>
 
-        <div class="flex w-full items-center gap-2 *:flex-1 sm:w-auto sm:*:flex-none">
+        <div class="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
           <Button
+            :class="actionButtonClass"
             variant="secondary"
             :icon="DownloadIcon"
             :loading="downloading"
             :disabled="selected.size === 0"
             @click="downloadSelected">
-            Download
+            <span class="truncate">Download</span>
           </Button>
-          <Button variant="secondary" :icon="MoveIcon" :disabled="selected.size === 0" @click="moveDialogOpen = true">
-            Move
+          <Button
+            :class="actionButtonClass"
+            variant="secondary"
+            :icon="MoveIcon"
+            :disabled="selected.size === 0"
+            @click="moveDialogOpen = true">
+            <span class="truncate">Move</span>
           </Button>
-          <Button variant="danger" :icon="Trash2Icon" :disabled="selected.size === 0" @click="bulkConfirmOpen = true">
-            <span>Delete<span class="hidden sm:inline">&nbsp;selected</span></span>
+          <Button
+            :class="actionButtonClass"
+            variant="danger"
+            :icon="Trash2Icon"
+            :disabled="selected.size === 0"
+            @click="bulkConfirmOpen = true">
+            <span class="truncate">Delete<span class="hidden sm:inline">&nbsp;selected</span></span>
           </Button>
         </div>
       </div>
@@ -885,6 +902,7 @@ const uploadFiles = async (files: File[]) => {
             @delete="deleteFolderTarget = folder"
             @select="selectItemViaMenu"
             @move="moveItemViaMenu"
+            @download="downloadIds([folder.id])"
             @drop-image="id => moveImageToFolder(id, folder.id, folder.name)" />
         </div>
       </Card>
@@ -947,6 +965,7 @@ const uploadFiles = async (files: File[]) => {
               @delete="deleteFolderTarget = folder"
               @select="selectItemViaMenu"
               @move="moveItemViaMenu"
+              @download="downloadIds([folder.id])"
               @drop-image="id => moveImageToFolder(id, folder.id, folder.name)" />
           </div>
         </Card>

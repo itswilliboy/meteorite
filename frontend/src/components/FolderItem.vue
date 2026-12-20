@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import type { Folder } from "@/utils/type"
-import { CheckIcon, FolderIcon, MoreVerticalIcon, MoveIcon, CheckSquareIcon, PencilIcon, Trash2Icon } from "lucide-vue-next"
+import {
+  CheckIcon,
+  DownloadIcon,
+  FolderIcon,
+  MoreVerticalIcon,
+  MoveIcon,
+  CheckSquareIcon,
+  PencilIcon,
+  Trash2Icon
+} from "lucide-vue-next"
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue"
 
 const {
@@ -21,6 +30,7 @@ const emit = defineEmits<{
   delete: []
   select: [id: string]
   move: [id: string]
+  download: []
   "drop-image": [id: string]
 }>()
 
@@ -35,7 +45,7 @@ const menuPosition = ref({ x: 0, y: 0 })
 
 const MENU_WIDTH = 144
 // rows are taller on touch screens (pointer-coarse:py-3)
-const menuHeight = () => (window.matchMedia("(pointer: coarse)").matches ? 200 : 170)
+const menuHeight = () => (window.matchMedia("(pointer: coarse)").matches ? 244 : 206)
 
 const openMenuAt = (x: number, y: number) => {
   menuPosition.value = {
@@ -215,6 +225,17 @@ onBeforeUnmount(() => window.removeEventListener("click", onDocumentClick))
         class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left text-sm hover:cursor-pointer">
         <MoveIcon :size="14" />
         Move to folder
+      </button>
+      <button
+        @click.stop="
+          () => {
+            menuOpen = false
+            emit('download')
+          }
+        "
+        class="hover:bg-surface-2 flex w-full items-center gap-2 px-3 py-2 pointer-coarse:py-3 text-left text-sm hover:cursor-pointer">
+        <DownloadIcon :size="14" />
+        Download
       </button>
 
       <div class="border-border my-1 border-t" />
