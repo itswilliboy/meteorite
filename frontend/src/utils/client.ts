@@ -129,6 +129,36 @@ export class Client {
     return this.request<string[]>("/api/bulk-move-images", { method: "POST", body: { ids, folder_id: folderId } })
   }
 
+  async bulkDownloadCheck(ids: string[]): Promise<{ files: number; size: number }> {
+    return this.request<{ files: number; size: number }>("/api/bulk-download/check", { method: "POST", body: { ids } })
+  }
+
+  bulkDownload(ids: string[]) {
+    const target = "bulk-download-frame"
+    if (!document.querySelector(`iframe[name="${target}"]`)) {
+      const frame = document.createElement("iframe")
+      frame.name = target
+      frame.hidden = true
+      document.body.appendChild(frame)
+    }
+
+    const form = document.createElement("form")
+    form.method = "POST"
+    form.action = "/api/bulk-download"
+    form.target = target
+    form.hidden = true
+
+    const input = document.createElement("input")
+    input.type = "hidden"
+    input.name = "ids"
+    input.value = ids.join(",")
+    form.appendChild(input)
+
+    document.body.appendChild(form)
+    form.submit()
+    form.remove()
+  }
+
   async renameImage(id: string, filename: string): Promise<{ id: string; filename: string }> {
     return this.request<{ id: string; filename: string }>(`/api/images/${id}/rename`, {
       method: "POST",

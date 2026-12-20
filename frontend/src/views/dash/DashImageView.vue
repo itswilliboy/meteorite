@@ -33,7 +33,8 @@ import {
   HomeIcon,
   ChevronRightIcon,
   MoveIcon,
-  PencilIcon
+  PencilIcon,
+  DownloadIcon
 } from "lucide-vue-next"
 
 defineOptions({ name: "DashImageView" })
@@ -549,6 +550,35 @@ const toggleSelectAllLoaded = () => {
   }
 }
 
+const downloading = ref(false)
+
+const downloadSelected = async () => {
+  const ids = [...selected.value]
+
+  const single = ids.length === 1 ? images.value.find(img => img.id === ids[0]) : undefined
+  if (single) {
+    const url = new URL(single.url)
+    url.searchParams.set("download", "true")
+    window.location.href = url.toString()
+    return
+  }
+
+  downloading.value = true
+  try {
+    const { files, size } = await client.bulkDownloadCheck(ids)
+    client.bulkDownload(ids)
+    push({
+      title: `Downloading ${files} ${files === 1 ? "file" : "files"} (${formatBytes(size)})`,
+      colour: "info",
+      delay: 4000
+    })
+  } catch (e) {
+    push({ title: e instanceof HTTPException ? e.message : "Could not download selection", colour: "danger", delay: 6000 })
+  } finally {
+    downloading.value = false
+  }
+}
+
 const bulkDelete = async () => {
   const ids = [...selected.value]
   const folderIds = ids.filter(id => folders.value.some(f => f.id === id))
@@ -819,11 +849,19 @@ const uploadFiles = async (files: File[]) => {
         </div>
 
         <div class="flex w-full items-center gap-2 *:flex-1 sm:w-auto sm:*:flex-none">
+          <Button
+            variant="secondary"
+            :icon="DownloadIcon"
+            :loading="downloading"
+            :disabled="selected.size === 0"
+            @click="downloadSelected">
+            Download
+          </Button>
           <Button variant="secondary" :icon="MoveIcon" :disabled="selected.size === 0" @click="moveDialogOpen = true">
             Move
           </Button>
           <Button variant="danger" :icon="Trash2Icon" :disabled="selected.size === 0" @click="bulkConfirmOpen = true">
-            Delete<span class="hidden sm:inline">&nbsp;selected</span>
+            <span>Delete<span class="hidden sm:inline">&nbsp;selected</span></span>
           </Button>
         </div>
       </div>

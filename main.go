@@ -87,6 +87,8 @@ func main() {
 			r.Post("/delete-image", utils.Wrap(routes.DeleteImage))
 			r.Post("/bulk-delete-images", utils.Wrap(routes.BulkDeleteImages))
 			r.Post("/bulk-move-images", utils.Wrap(routes.BulkMoveImages))
+			r.Post("/bulk-download/check", utils.Wrap(routes.BulkDownloadCheck))
+			r.Post("/bulk-download", utils.Wrap(routes.BulkDownload))
 			r.Post("/images/{id}/rename", utils.Wrap(routes.RenameImage))
 
 			r.Get("/folders", utils.Wrap(routes.GetFolders))

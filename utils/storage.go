@@ -103,6 +103,17 @@ func GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
 	return io.ReadAll(out.Body)
 }
 
+func GetObjectStream(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
+	out, err := S3.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.Body, nil
+}
+
 func DeleteObject(ctx context.Context, bucket, key string) error {
 	_, err := S3.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(bucket),
