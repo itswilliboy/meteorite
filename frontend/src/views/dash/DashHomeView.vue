@@ -43,11 +43,6 @@ onActivated(() => {
   if (mediaVersion.value !== loadedVersion) loadDashboard()
 })
 
-const formatBytesToMebibytes = (bytes: number): string => {
-  const ONE_MEBIBYTE = 1_048_576
-  return new Intl.NumberFormat("en-GB").format(Math.round(bytes / ONE_MEBIBYTE)) + " MiB"
-}
-
 const uploadLabels = computed(() => timeseries.value?.days.map(d => d.date) ?? [])
 const uploadValues = computed(() => timeseries.value?.days.map(d => d.uploads) ?? [])
 const deleteValues = computed(() => timeseries.value?.days.map(d => d.deletes) ?? [])
@@ -73,8 +68,8 @@ const greeting = computed(() => {
 const stats = [
   { key: "total_images", label: "Total Images", icon: Images, format: (v: number) => v.toLocaleString("en-GB") },
   { key: "monthly_uploads", label: "Monthly Uploads", icon: Upload, format: (v: number) => v.toLocaleString("en-GB") },
-  { key: "storage_usage", label: "Storage Used", icon: HardDrive, format: formatBytesToMebibytes },
-  { key: "user_bandwidth", label: "Bandwidth", icon: Gauge, format: formatBytesToMebibytes }
+  { key: "storage_usage", label: "Storage Used", icon: HardDrive, format: formatBytes },
+  { key: "user_bandwidth", label: "Bandwidth", icon: Gauge, format: formatBytes }
 ] as const
 </script>
 

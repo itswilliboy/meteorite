@@ -1,14 +1,14 @@
 export const formatBytes = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1000) return `${bytes} B`
 
   const units = ["KB", "MB", "GB", "TB"]
   let value = bytes
   let unit = -1
 
   do {
-    value /= 1024
+    value /= 1000
     unit++
-  } while (value >= 1024 && unit < units.length - 1)
+  } while (value >= 999.5 && unit < units.length - 1)
 
   return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
 }
