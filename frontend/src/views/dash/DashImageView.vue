@@ -15,8 +15,9 @@ import useToaster from "@/composables/useToaster"
 import { bumpMediaVersion } from "@/composables/useMediaVersion"
 import { useInfiniteScroll } from "@/composables/useInfiniteScroll"
 import { formatBytes } from "@/utils/format"
+import { format } from "date-fns"
 import type { BreadcrumbEntry, Folder, Image } from "@/utils/type"
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import {
   ListChecksIcon,
@@ -666,6 +667,31 @@ const uploadFiles = async (files: File[]) => {
   uploading.value = false
   if (succeeded > 0) bumpMediaVersion()
 }
+
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+
+const onPaste = (e: ClipboardEvent) => {
+  if (isTypingTarget(e.target)) return
+
+  const files = [...(e.clipboardData?.files ?? [])]
+  if (files.length === 0) return
+  e.preventDefault()
+
+  const stamp = format(new Date(), "yyyy-MM-dd HH.mm.ss")
+  const named = files.map((file, i) => {
+    if (!/^image\.\w+$/i.test(file.name)) return file
+    const ext = file.name.split(".").pop()
+    const suffix = files.length > 1 ? ` (${i + 1})` : ""
+    return new File([file], `Pasted ${stamp}${suffix}.${ext}`, { type: file.type, lastModified: file.lastModified })
+  })
+
+  uploadFiles(named)
+}
+
+onMounted(() => window.addEventListener("paste", onPaste))
+onBeforeUnmount(() => window.removeEventListener("paste", onPaste))
 </script>
 
 <template>
