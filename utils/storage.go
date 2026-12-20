@@ -129,6 +129,7 @@ func DeleteObject(ctx context.Context, bucket, key string) error {
 }
 
 func DeleteMediaObjects(ctx context.Context, id string, hasCover bool) {
+	ctx = context.WithoutCancel(ctx)
 	if err := DeleteObject(ctx, MediaBucket, id); err != nil {
 		log.Printf("Error deleting media object %q: %v\n", id, err)
 	}
