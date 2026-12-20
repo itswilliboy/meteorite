@@ -2,7 +2,9 @@ package routes
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"img/utils"
@@ -287,13 +289,16 @@ func serveCoverArt(w http.ResponseWriter, r *http.Request, user, mediaID string)
 		width = "512"
 	}
 
-	resized, contentType, err := utils.ResizeAndEncode(coverArt, width)
+	resized, contentType, err := utils.ResizeAndEncode(r.Context(), coverArt, width)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
 		return err
 	}
 
 	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(resized))
 	return nil
 }
@@ -346,8 +351,11 @@ func serveMedia(w http.ResponseWriter, r *http.Request, user, id, mediaID string
 	width := r.URL.Query().Get("width")
 
 	if width != "" {
-		resized, contentType, err := utils.ResizeAndEncode(imageData, width)
+		resized, contentType, err := utils.ResizeAndEncode(r.Context(), imageData, width)
 		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return nil
+			}
 			return err
 		}
 
@@ -357,7 +365,7 @@ func serveMedia(w http.ResponseWriter, r *http.Request, user, id, mediaID string
 		w.Header().Set("Content-Type", mimeType)
 	}
 
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(imageData))
 	return nil
 }

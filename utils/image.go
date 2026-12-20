@@ -2,10 +2,12 @@ package utils
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/jpeg"
 	"image/png"
+	"runtime"
 	"strconv"
 
 	"golang.org/x/image/draw"
@@ -14,6 +16,8 @@ import (
 const maxDecodePixels = 50_000_000
 
 var ErrImageTooLarge = errors.New("image dimensions exceed limit")
+
+var resizeSem = make(chan struct{}, max(runtime.GOMAXPROCS(0)-1, 1))
 
 func clamp(value, low, high int) int {
 	if value < low {
@@ -103,12 +107,19 @@ func ResizeImage(data []byte, targetWidth string) (image.Image, error) {
 	targetHeight := max(int(float64(srcHeight)*float64(width)/float64(srcWidth)), 1)
 
 	dest := image.NewRGBA(image.Rect(0, 0, width, targetHeight))
-	draw.CatmullRom.Scale(dest, dest.Bounds(), img, bounds, draw.Over, nil)
+	draw.BiLinear.Scale(dest, dest.Bounds(), img, bounds, draw.Src, nil)
 
 	return dest, nil
 }
 
-func ResizeAndEncode(data []byte, targetWidth string) ([]byte, string, error) {
+func ResizeAndEncode(ctx context.Context, data []byte, targetWidth string) ([]byte, string, error) {
+	select {
+	case resizeSem <- struct{}{}:
+		defer func() { <-resizeSem }()
+	case <-ctx.Done():
+		return nil, "", ctx.Err()
+	}
+
 	img, err := ResizeImage(data, targetWidth)
 	if err != nil {
 		return nil, "", err
