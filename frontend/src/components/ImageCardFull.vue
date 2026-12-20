@@ -17,7 +17,7 @@ import {
   XIcon
 } from "lucide-vue-next"
 import { format } from "date-fns"
-import { formatBytes, formatDuration, formatBitrate } from "@/utils/format"
+import { formatBytes, formatDuration, formatBitrate, formatExposureTime } from "@/utils/format"
 import useToaster from "@/composables/useToaster"
 import useClient from "@/composables/useClient"
 import { computed, ref } from "vue"
@@ -63,6 +63,17 @@ const metadataRows = computed(() => {
   rows.push({ label: "Size", value: formatBytes(image.size) })
 
   if (image.width && image.height) rows.push({ label: "Dimensions", value: `${image.width} × ${image.height}` })
+  if (image.taken_at) rows.push({ label: "Taken", value: format(new Date(image.taken_at), "yyyy-MM-dd HH:mm:ss") })
+  if (image.camera) rows.push({ label: "Camera", value: image.camera })
+  if (image.lens) rows.push({ label: "Lens", value: image.lens })
+
+  const exposure = [
+    image.aperture && `f/${Number(image.aperture.toFixed(1))}`,
+    image.exposure_time && formatExposureTime(image.exposure_time),
+    image.iso && `ISO ${image.iso}`,
+    image.focal_length && `${Number(image.focal_length.toFixed(1))} mm`
+  ].filter(Boolean)
+  if (exposure.length) rows.push({ label: "Exposure", value: exposure.join(" · ") })
   if (image.duration_ms) rows.push({ label: "Duration", value: formatDuration(image.duration_ms) })
   if (isVideo && image.framerate) rows.push({ label: "Framerate", value: `${image.framerate.toFixed(2)} fps` })
   if (image.codec) rows.push({ label: "Codec", value: image.codec.toUpperCase() })

@@ -94,6 +94,13 @@ export type Image = {
   sample_rate: number | null
   channels: number | null
   has_cover: boolean
+  taken_at: string | null
+  camera: string | null
+  lens: string | null
+  focal_length: number | null
+  aperture: number | null
+  exposure_time: number | null
+  iso: number | null
 }
 
 export type Passkey = {

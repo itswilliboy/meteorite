@@ -24,3 +24,6 @@ export const formatDuration = (ms: number): string => {
 }
 
 export const formatBitrate = (bitsPerSecond: number): string => `${Math.round(bitsPerSecond / 1000)} kbps`
+
+export const formatExposureTime = (seconds: number): string =>
+  seconds >= 1 ? `${Number(seconds.toFixed(1))} s` : `1/${Math.round(1 / seconds)} s`

@@ -269,6 +269,8 @@ const selectedSizeLabel = computed(() => {
 const sortOptions = [
   { value: "date_desc", label: "Newest first" },
   { value: "date_asc", label: "Oldest first" },
+  { value: "taken_desc", label: "Taken (newest)" },
+  { value: "taken_asc", label: "Taken (oldest)" },
   { value: "size_desc", label: "Largest first" },
   { value: "size_asc", label: "Smallest first" },
   { value: "views_desc", label: "Most viewed" },

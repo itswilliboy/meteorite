@@ -121,6 +121,11 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 		filename = &name
 	}
 
+	var photo utils.PhotoMetadata
+	if category == "image" {
+		photo = utils.ExtractPhotoMetadata(data, mtype.String())
+	}
+
 	if stripped, err := utils.StripMetadata(data, mtype.String(), mtype.Extension()); err != nil {
 		log.Printf("Error stripping metadata from %s: %v\n", id, err)
 	} else {
@@ -143,13 +148,15 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 		r.Context(),
 		`
 			INSERT INTO media
-				(id, size, mimetype, user_id, filename, width, height, duration_ms, bitrate, codec, framerate, sample_rate, channels, has_cover, folder_id)
+				(id, size, mimetype, user_id, filename, width, height, duration_ms, bitrate, codec, framerate, sample_rate, channels, has_cover, folder_id,
+				taken_at, camera, lens, focal_length, aperture, exposure_time, iso)
 			VALUES
-				($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+				($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 		`,
 		id, len(data), mtype.String(), userID, filename,
 		meta.Width, meta.Height, meta.DurationMs, meta.Bitrate, meta.Codec, meta.Framerate, meta.SampleRate, meta.Channels,
 		meta.CoverArt != nil, folderID,
+		photo.TakenAt, photo.Camera, photo.Lens, photo.FocalLength, photo.Aperture, photo.ExposureTime, photo.ISO,
 	)
 	if err != nil {
 		return err
@@ -393,6 +400,14 @@ type GetImagesResp struct {
 	SampleRate *int     `json:"sample_rate"`
 	Channels   *int     `json:"channels"`
 	HasCover   bool     `json:"has_cover"`
+
+	TakenAt      *string  `json:"taken_at"`
+	Camera       *string  `json:"camera"`
+	Lens         *string  `json:"lens"`
+	FocalLength  *float64 `json:"focal_length"`
+	Aperture     *float64 `json:"aperture"`
+	ExposureTime *float64 `json:"exposure_time"`
+	ISO          *int     `json:"iso"`
 }
 
 var imageSortColumns = map[string]string{
@@ -404,6 +419,8 @@ var imageSortColumns = map[string]string{
 	"views_asc":  "views ASC",
 	"name_asc":   "COALESCE(filename, id) ASC",
 	"name_desc":  "COALESCE(filename, id) DESC",
+	"taken_desc": "taken_at DESC NULLS LAST, date DESC",
+	"taken_asc":  "taken_at ASC NULLS LAST, date ASC",
 }
 
 func GetImages(w http.ResponseWriter, r *http.Request) error {
@@ -435,7 +452,7 @@ func GetImages(w http.ResponseWriter, r *http.Request) error {
 				SELECT
 					id, date, mimetype, views, filename, size,
 					width, height, duration_ms, bitrate, codec, framerate, sample_rate, channels,
-					has_cover
+					has_cover, taken_at, camera, lens, focal_length, aperture, exposure_time, iso
 				FROM media
 				WHERE user_id = $1 AND folder_id IS NOT DISTINCT FROM $4
 				ORDER BY %s, id DESC
@@ -455,16 +472,21 @@ func GetImages(w http.ResponseWriter, r *http.Request) error {
 	for rows.Next() {
 		var img GetImagesResp
 		var date time.Time
+		var takenAt *time.Time
 
 		if err := rows.Scan(
 			&img.ID, &date, &img.Mimetype, &img.Views, &img.Filename, &img.Size,
 			&img.Width, &img.Height, &img.DurationMs, &img.Bitrate, &img.Codec, &img.Framerate, &img.SampleRate, &img.Channels,
-			&img.HasCover,
+			&img.HasCover, &takenAt, &img.Camera, &img.Lens, &img.FocalLength, &img.Aperture, &img.ExposureTime, &img.ISO,
 		); err != nil {
 			return err
 		}
 
 		img.Date = date
+		if takenAt != nil {
+			s := takenAt.Format("2006-01-02T15:04:05")
+			img.TakenAt = &s
+		}
 
 		extension := ""
 		if m := mimetype.Lookup(img.Mimetype); m != nil {

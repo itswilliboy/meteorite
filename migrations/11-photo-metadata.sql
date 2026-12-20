@@ -1,0 +1,13 @@
+BEGIN;
+
+ALTER TABLE media ADD COLUMN taken_at TIMESTAMP;
+ALTER TABLE media ADD COLUMN camera TEXT;
+ALTER TABLE media ADD COLUMN lens TEXT;
+ALTER TABLE media ADD COLUMN focal_length DOUBLE PRECISION;
+ALTER TABLE media ADD COLUMN aperture DOUBLE PRECISION;
+ALTER TABLE media ADD COLUMN exposure_time DOUBLE PRECISION;
+ALTER TABLE media ADD COLUMN iso INTEGER;
+
+CREATE INDEX media_user_taken_idx ON media (user_id, taken_at);
+
+COMMIT;
