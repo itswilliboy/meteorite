@@ -116,8 +116,9 @@ func DashboardStatistics(w http.ResponseWriter, r *http.Request) error {
 		SELECT
 			COUNT(*),
 			COALESCE(SUM(COALESCE(size, 0)), 0),
-			COUNT(*) FILTER (
-				WHERE date >= date_trunc('month', CURRENT_DATE)
+			(
+				SELECT COUNT(*) FROM media_events
+				WHERE user_id = $1 AND kind = 'upload' AND created_at >= date_trunc('month', CURRENT_DATE)
 			),
 			COALESCE(SUM(COALESCE(size, 0)::bigint * COALESCE(views, 0)), 0)
 				+ COALESCE((SELECT bandwidth FROM users WHERE id = $1), 0)
@@ -139,6 +140,7 @@ func DashboardStatistics(w http.ResponseWriter, r *http.Request) error {
 type dailyStat struct {
 	Date    string `json:"date"`
 	Uploads int    `json:"uploads"`
+	Deletes int    `json:"deletes"`
 	Bytes   int64  `json:"bytes"`
 }
 
@@ -166,6 +168,7 @@ func DashboardTimeseries(w http.ResponseWriter, r *http.Request) error {
 				SELECT
 					date_trunc('day', created_at)::date AS day,
 					COUNT(*) FILTER (WHERE kind = 'upload') AS uploads,
+					COUNT(*) FILTER (WHERE kind = 'delete') AS deletes,
 					COALESCE(SUM(CASE WHEN kind = 'upload' THEN size ELSE -size END), 0) AS bytes
 				FROM media_events
 				WHERE user_id = $1 AND created_at >= CURRENT_DATE - $2::int
@@ -174,6 +177,7 @@ func DashboardTimeseries(w http.ResponseWriter, r *http.Request) error {
 			SELECT
 				d.day,
 				COALESCE(daily.uploads, 0),
+				COALESCE(daily.deletes, 0),
 				COALESCE(daily.bytes, 0),
 				(SELECT COALESCE(SUM(COALESCE(size, 0)), 0) FROM media WHERE user_id = $1)
 			FROM days d
@@ -192,7 +196,7 @@ func DashboardTimeseries(w http.ResponseWriter, r *http.Request) error {
 	for rows.Next() {
 		var day time.Time
 		var stat dailyStat
-		if err := rows.Scan(&day, &stat.Uploads, &stat.Bytes, &totalBytes); err != nil {
+		if err := rows.Scan(&day, &stat.Uploads, &stat.Deletes, &stat.Bytes, &totalBytes); err != nil {
 			return err
 		}
 		stat.Date = day.Format("2006-01-02")

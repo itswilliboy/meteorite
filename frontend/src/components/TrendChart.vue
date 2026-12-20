@@ -5,11 +5,17 @@ import { format, parseISO } from "date-fns"
 const {
   labels,
   values,
+  downValues = [],
+  valueLabel = "",
+  downLabel = "",
   variant = "area",
   formatValue = (v: number) => v.toLocaleString("en-GB")
 } = defineProps<{
   labels: string[]
   values: number[]
+  downValues?: number[]
+  valueLabel?: string
+  downLabel?: string
   variant?: "area" | "bar"
   formatValue?: (v: number) => string
 }>()
@@ -22,7 +28,13 @@ const max = computed(() => Math.max(...values, 1))
 
 const points = computed(() =>
   values.map((v, i) => {
-    const x = values.length > 1 ? (i / (values.length - 1)) * (width - padding * 2) + padding : width / 2
+    const inner = width - padding * 2
+    const x =
+      variant === "bar"
+        ? padding + ((i + 0.5) * inner) / values.length
+        : values.length > 1
+          ? (i / (values.length - 1)) * inner + padding
+          : width / 2
     const y = height - padding - (v / max.value) * (height - padding * 2)
     return { x, y, v, label: labels[i] }
   })
@@ -48,6 +60,19 @@ const areaPath = computed(() => {
 })
 
 const barWidth = computed(() => (width - padding * 2) / values.length)
+
+const hitAreas = computed(() =>
+  points.value.map((p, i, all) => {
+    const left = i === 0 ? 0 : (all[i - 1].x + p.x) / 2
+    const right = i === all.length - 1 ? width : (p.x + all[i + 1].x) / 2
+    return { x: left, width: right - left }
+  })
+)
+
+const maxDown = computed(() => Math.max(...downValues, 0))
+const barUnit = computed(() => (height - padding * 2) / (max.value + maxDown.value))
+const zeroY = computed(() => padding + max.value * barUnit.value)
+const downAt = (i: number) => downValues[i] ?? 0
 
 const hovered = ref<number | null>(null)
 const active = computed(() => (hovered.value === null ? null : points.value[hovered.value]))
@@ -77,24 +102,40 @@ const formatLabel = (iso: string) => format(parseISO(iso), "MMM d")
       </template>
 
       <template v-else>
-        <rect
-          v-for="(p, i) in points"
-          :key="i"
-          :x="p.x - barWidth / 2 + 1"
-          :y="p.v === 0 ? height - padding - 1 : p.y"
-          :width="Math.max(barWidth - 2, 1)"
-          :height="p.v === 0 ? 1 : height - padding - p.y"
-          rx="1.5"
-          :class="hovered === i ? 'fill-primary' : 'fill-primary/40'" />
+        <line
+          v-if="maxDown > 0"
+          :x1="padding"
+          :y1="zeroY"
+          :x2="width - padding"
+          :y2="zeroY"
+          class="stroke-border"
+          stroke-width="1" />
+        <template v-for="(p, i) in points" :key="i">
+          <rect
+            :x="p.x - barWidth / 2 + 1"
+            :y="p.v === 0 ? zeroY - 1 : zeroY - p.v * barUnit"
+            :width="Math.max(barWidth - 2, 1)"
+            :height="p.v === 0 ? 1 : p.v * barUnit"
+            rx="1.5"
+            :class="hovered === i ? 'fill-primary' : 'fill-primary/40'" />
+          <rect
+            v-if="downAt(i) > 0"
+            :x="p.x - barWidth / 2 + 1"
+            :y="zeroY"
+            :width="Math.max(barWidth - 2, 1)"
+            :height="downAt(i) * barUnit"
+            rx="1.5"
+            :class="hovered === i ? 'fill-danger' : 'fill-danger/40'" />
+        </template>
       </template>
 
       <!-- Hover targets -->
       <rect
-        v-for="(p, i) in points"
+        v-for="(area, i) in hitAreas"
         :key="`hit-${i}`"
-        :x="i * barWidth"
+        :x="area.x"
         y="0"
-        :width="barWidth"
+        :width="area.width"
         :height="height"
         fill="transparent"
         @mouseenter="hovered = i"
@@ -109,7 +150,13 @@ const formatLabel = (iso: string) => format(parseISO(iso), "MMM d")
         class="stroke-border"
         stroke-width="1"
         stroke-dasharray="3 3" />
-      <circle v-if="active" :cx="active.x" :cy="active.y" r="3.5" class="fill-primary stroke-surface" stroke-width="2" />
+      <circle
+        v-if="active && variant === 'area'"
+        :cx="active.x"
+        :cy="active.y"
+        r="3.5"
+        class="fill-primary stroke-surface"
+        stroke-width="2" />
     </svg>
 
     <div
@@ -117,7 +164,10 @@ const formatLabel = (iso: string) => format(parseISO(iso), "MMM d")
       class="bg-surface border-border pointer-events-none absolute top-0 -translate-x-1/2 rounded-lg border px-2.5 py-1.5 text-xs shadow-lg"
       :style="{ left: `${(active.x / width) * 100}%` }">
       <p class="text-muted font-medium">{{ formatLabel(active.label) }}</p>
-      <p class="font-semibold">{{ formatValue(active.v) }}</p>
+      <p class="font-semibold whitespace-nowrap">{{ formatValue(active.v) }} {{ valueLabel }}</p>
+      <p v-if="downAt(hovered!) > 0" class="text-danger font-semibold whitespace-nowrap">
+        {{ formatValue(downAt(hovered!)) }} {{ downLabel }}
+      </p>
     </div>
   </div>
 </template>

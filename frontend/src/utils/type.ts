@@ -22,6 +22,7 @@ export type DashboardStats = {
 export type DailyStat = {
   date: string
   uploads: number
+  deletes: number
   bytes: number
 }
 

@@ -48,6 +48,7 @@ const formatBytesToMebibytes = (bytes: number): string => {
 
 const uploadLabels = computed(() => timeseries.value?.days.map(d => d.date) ?? [])
 const uploadValues = computed(() => timeseries.value?.days.map(d => d.uploads) ?? [])
+const deleteValues = computed(() => timeseries.value?.days.map(d => d.deletes) ?? [])
 
 const storageValues = computed(() => {
   const ts = timeseries.value
@@ -82,8 +83,15 @@ const stats = [
     <!-- Trends -->
     <section class="grid gap-4 lg:grid-cols-2">
       <Card>
-        <h2 class="mb-4 text-sm font-semibold">Uploads (last 30 days)</h2>
-        <TrendChart v-if="timeseries" :labels="uploadLabels" :values="uploadValues" variant="bar" />
+        <h2 class="mb-4 text-sm font-semibold">Uploads &amp; deletes (last 30 days)</h2>
+        <TrendChart
+          v-if="timeseries"
+          :labels="uploadLabels"
+          :values="uploadValues"
+          :down-values="deleteValues"
+          value-label="uploaded"
+          down-label="deleted"
+          variant="bar" />
         <div v-else class="bg-surface-2 h-40 w-full animate-pulse rounded"></div>
       </Card>
 
