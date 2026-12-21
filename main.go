@@ -86,6 +86,10 @@ func main() {
 
 			r.Get("/get-images", utils.Wrap(routes.GetImages))
 			r.Post("/upload", utils.Wrap(routes.ImageUpload))
+			r.Post("/upload/start", utils.Wrap(routes.StartChunkedUpload))
+			r.Put("/upload/{id}", utils.Wrap(routes.UploadChunk))
+			r.Post("/upload/{id}/complete", utils.Wrap(routes.CompleteChunkedUpload))
+			r.Delete("/upload/{id}", utils.Wrap(routes.CancelChunkedUpload))
 			r.Post("/delete-image", utils.Wrap(routes.DeleteImage))
 			r.Post("/bulk-delete-images", utils.Wrap(routes.BulkDeleteImages))
 			r.Post("/bulk-move-images", utils.Wrap(routes.BulkMoveImages))
@@ -129,6 +133,8 @@ func main() {
 	// Wildcards
 	r.Get("/{user}/{id}", utils.Wrap(routes.ImageGet))
 	r.Get("/{id}", utils.Wrap(routes.ImageRedirect))
+
+	go routes.CleanupChunkedUploads()
 
 	log.Println("Listening and serving on port 3000")
 	err := http.ListenAndServe(":3000", r)

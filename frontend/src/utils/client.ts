@@ -26,8 +26,10 @@ import type {
 export class HTTPException extends Error {
   status: number
 
-  constructor(status: number, message: APIResponse<unknown>) {
-    super(`HTTPException ${status}: ${message.data ?? message}`)
+  constructor(status: number, message: APIResponse<unknown> | { status: number; message: string }) {
+    super(
+      `HTTPException ${status}: ${("data" in message && message.data) || ("message" in message && message.message) || status}`
+    )
     this.status = status
   }
 }
@@ -248,33 +250,84 @@ export class Client {
     folderId?: string | null,
     onProgress?: (loaded: number, total: number) => void
   ): Promise<{ url: string }> {
+    if (file.size > CHUNKED_UPLOAD_THRESHOLD) return this.uploadChunked(file, folderId, onProgress)
+
     const formData = new FormData()
     formData.append("file", file)
     if (folderId) formData.append("folder_id", folderId)
 
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest()
-      xhr.open("POST", "/api/upload")
-      xhr.responseType = "json"
+    return sendWithProgress<{ url: string }>("POST", "/api/upload", formData, onProgress)
+  }
 
-      if (onProgress) {
-        xhr.upload.onprogress = e => {
-          if (e.lengthComputable) onProgress(e.loaded, e.total)
-        }
-      }
-
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(xhr.response)
-        } else {
-          const body = xhr.response
-          reject(new HTTPException(xhr.status, { status: xhr.status, data: body?.message ?? body?.data ?? xhr.statusText }))
-        }
-      }
-      xhr.onerror = () => reject(new Error("Network error"))
-      xhr.onabort = () => reject(new Error("Upload cancelled"))
-
-      xhr.send(formData)
+  private async uploadChunked(
+    file: Blob,
+    folderId?: string | null,
+    onProgress?: (loaded: number, total: number) => void
+  ): Promise<{ url: string }> {
+    const { id, chunk_size } = await this.request<{ id: string; chunk_size: number }>("/api/upload/start", {
+      method: "POST",
+      body: { filename: file instanceof File ? file.name : "", size: file.size, folder_id: folderId ?? "" }
     })
+
+    try {
+      for (let offset = 0; offset < file.size; offset += chunk_size) {
+        const chunk = file.slice(offset, offset + chunk_size)
+        await withRetries(() =>
+          sendWithProgress("PUT", `/api/upload/${id}?offset=${offset}`, chunk, loaded =>
+            onProgress?.(offset + loaded, file.size)
+          )
+        )
+      }
+      return await this.request<{ url: string }>(`/api/upload/${id}/complete`, { method: "POST" })
+    } catch (e) {
+      $fetch(`/api/upload/${id}`, { method: "DELETE" }).catch(() => {})
+      throw e
+    }
+  }
+}
+
+const CHUNKED_UPLOAD_THRESHOLD = 50 * 1024 * 1024
+
+function sendWithProgress<T>(
+  method: string,
+  url: string,
+  body: XMLHttpRequestBodyInit,
+  onProgress?: (loaded: number, total: number) => void
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(method, url)
+    xhr.responseType = "json"
+
+    if (onProgress) {
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable) onProgress(e.loaded, e.total)
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.response)
+      } else {
+        const body = xhr.response
+        reject(new HTTPException(xhr.status, { status: xhr.status, data: body?.message ?? body?.data ?? xhr.statusText }))
+      }
+    }
+    xhr.onerror = () => reject(new Error("Network error"))
+    xhr.onabort = () => reject(new Error("Upload cancelled"))
+
+    xhr.send(body)
+  })
+}
+
+async function withRetries<T>(attempt: () => Promise<T>, retries = 3): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await attempt()
+    } catch (e) {
+      const retryable = !(e instanceof HTTPException) || e.status >= 500
+      if (!retryable || i >= retries) throw e
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** i))
+    }
   }
 }

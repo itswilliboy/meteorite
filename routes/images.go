@@ -83,7 +83,24 @@ func extractMediaMetadata(path string, category string) mediaMetadata {
 }
 
 func ImageUpload(w http.ResponseWriter, r *http.Request) error {
-	r.ParseMultipartForm(32 << 20)
+	if r.ContentLength > maxUploadBytes()+multipartSlack {
+		return errUploadTooLarge()
+	}
+	if err := ensureDiskSpace(r.ContentLength); err != nil {
+		return err
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes()+multipartSlack)
+
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return errUploadTooLarge()
+		}
+		log.Printf("Error while parsing upload: %v\n", err)
+		utils.WriteCodeError(w, http.StatusBadRequest)
+		return nil
+	}
+	defer r.MultipartForm.RemoveAll()
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
@@ -93,17 +110,27 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer file.Close()
 
-	id, err := utils.GetID(10, false)
+	if header.Size > maxUploadBytes() {
+		return errUploadTooLarge()
+	}
+
+	userID := utils.GetUserID(r)
+	folderID, err := uploadFolder(r.Context(), r.FormValue("folder_id"), userID)
 	if err != nil {
 		return err
+	}
+
+	var filename *string
+	if header.Filename != "" {
+		name := header.Filename
+		filename = &name
 	}
 
 	upload, err := os.CreateTemp("", "upload-*")
 	if err != nil {
 		return err
 	}
-	uploadPath := upload.Name()
-	defer func() { os.Remove(uploadPath) }()
+	defer os.Remove(upload.Name())
 
 	_, err = io.Copy(upload, file)
 	upload.Close()
@@ -111,36 +138,52 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	mtype, err := mimetype.DetectFile(uploadPath)
+	URL, err := processUpload(r.Context(), userID, upload.Name(), filename, folderID)
 	if err != nil {
 		return err
 	}
+
+	respJSON, err := json.Marshal(&imageUploadResponse{URL})
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(respJSON)
+	return nil
+}
+
+func uploadFolder(ctx context.Context, folderID string, userID int) (*string, error) {
+	if folderID == "" {
+		return nil, nil
+	}
+	exists, err := utils.FolderExists(ctx, folderID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, utils.NewHTTPError(http.StatusNotFound, "Folder not found.")
+	}
+	return &folderID, nil
+}
+
+func processUpload(ctx context.Context, userID int, uploadPath string, filename, folderID *string) (string, error) {
+	id, err := utils.GetID(10, false)
+	if err != nil {
+		return "", err
+	}
+
+	mtype, err := mimetype.DetectFile(uploadPath)
+	if err != nil {
+		return "", err
+	}
 	if ext := mtype.Extension(); ext != "" {
 		if err := os.Rename(uploadPath, uploadPath+ext); err != nil {
-			return err
+			return "", err
 		}
 		uploadPath += ext
+		defer os.Remove(uploadPath)
 	}
 	category, _, _ := strings.Cut(mtype.String(), "/")
-	userID := utils.GetUserID(r)
-
-	var folderID *string
-	if fid := r.FormValue("folder_id"); fid != "" {
-		exists, err := utils.FolderExists(r.Context(), fid, userID)
-		if err != nil {
-			return err
-		}
-		if !exists {
-			return utils.NewHTTPError(http.StatusNotFound, "Folder not found.")
-		}
-		folderID = &fid
-	}
-
-	var filename *string
-	if header != nil && header.Filename != "" {
-		name := header.Filename
-		filename = &name
-	}
 
 	var photo utils.PhotoMetadata
 	finalPath := uploadPath
@@ -149,7 +192,7 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 	case "image":
 		data, err := os.ReadFile(uploadPath)
 		if err != nil {
-			return err
+			return "", err
 		}
 		photo = utils.ExtractPhotoMetadata(data, mtype.String())
 
@@ -159,7 +202,7 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 			finalPath = uploadPath + "-stripped" + mtype.Extension()
 			defer os.Remove(finalPath)
 			if err := os.WriteFile(finalPath, stripped, 0o600); err != nil {
-				return err
+				return "", err
 			}
 		}
 	case "video":
@@ -174,19 +217,19 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 
 	meta := extractMediaMetadata(finalPath, category)
 
-	size, err := utils.PutObjectFile(r.Context(), utils.MediaBucket, id, finalPath, mtype.String())
+	size, err := utils.PutObjectFile(ctx, utils.MediaBucket, id, finalPath, mtype.String())
 	if err != nil {
-		return err
+		return "", err
 	}
 	if meta.CoverArt != nil {
 		coverType := mimetype.Detect(meta.CoverArt).String()
-		if err := utils.PutObject(r.Context(), utils.CoversBucket, id, meta.CoverArt, coverType); err != nil {
-			return err
+		if err := utils.PutObject(ctx, utils.CoversBucket, id, meta.CoverArt, coverType); err != nil {
+			return "", err
 		}
 	}
 
 	_, err = utils.DB.Exec(
-		r.Context(),
+		ctx,
 		`
 			INSERT INTO media
 				(id, size, mimetype, user_id, filename, width, height, duration_ms, bitrate, codec, framerate, sample_rate, channels, has_cover, folder_id,
@@ -200,22 +243,10 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 		photo.TakenAt, photo.Camera, photo.Lens, photo.FocalLength, photo.Aperture, photo.ExposureTime, photo.ISO,
 	)
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	URL := fmt.Sprintf(`%s/%s%s`,
-		utils.BaseURL,
-		id,
-		mtype.Extension(),
-	)
-
-	respJSON, err := json.Marshal(&imageUploadResponse{URL})
-	if err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(respJSON)
-	return nil
+	return fmt.Sprintf("%s/%s%s", utils.BaseURL, id, mtype.Extension()), nil
 }
 
 type renameImageReceive struct {
