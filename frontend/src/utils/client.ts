@@ -243,12 +243,38 @@ export class Client {
     return this.request<void>(`/api/webauthn/credentials/${id}/delete`, { method: "POST" })
   }
 
-  async uploadImage(imageData: Blob, folderId?: string | null): Promise<{ url: string }> {
+  uploadImage(
+    file: Blob,
+    folderId?: string | null,
+    onProgress?: (loaded: number, total: number) => void
+  ): Promise<{ url: string }> {
     const formData = new FormData()
-    formData.append("file", imageData)
+    formData.append("file", file)
     if (folderId) formData.append("folder_id", folderId)
 
-    // only returns url
-    return $fetch<{ url: string }>("/api/upload", { method: "POST", body: formData })
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open("POST", "/api/upload")
+      xhr.responseType = "json"
+
+      if (onProgress) {
+        xhr.upload.onprogress = e => {
+          if (e.lengthComputable) onProgress(e.loaded, e.total)
+        }
+      }
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(xhr.response)
+        } else {
+          const body = xhr.response
+          reject(new HTTPException(xhr.status, { status: xhr.status, data: body?.message ?? body?.data ?? xhr.statusText }))
+        }
+      }
+      xhr.onerror = () => reject(new Error("Network error"))
+      xhr.onabort = () => reject(new Error("Upload cancelled"))
+
+      xhr.send(formData)
+    })
   }
 }

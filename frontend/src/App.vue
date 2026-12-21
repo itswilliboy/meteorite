@@ -2,6 +2,7 @@
 import { ref, watch } from "vue"
 import { RouterView } from "vue-router"
 import ToastProvider from "@/components/toast/ToastProvider.vue"
+import UploadPanel from "@/components/UploadPanel.vue"
 import useAuth from "@/composables/useAuth"
 
 const cachedViews = ["DashHomeView", "DashImageView", "DashLinkView", "DashSettingsView", "DashAdminView"]
@@ -21,5 +22,6 @@ watch(user, u => {
         <component :is="Component" :key="`${String(route.name)}-${viewKeyId}`" />
       </KeepAlive>
     </RouterView>
+    <UploadPanel />
   </ToastProvider>
 </template>

@@ -14,6 +14,7 @@ import { HTTPException } from "@/utils/client"
 import useToaster from "@/composables/useToaster"
 import { bumpMediaVersion } from "@/composables/useMediaVersion"
 import { useInfiniteScroll } from "@/composables/useInfiniteScroll"
+import useUploads from "@/composables/useUploads"
 import { formatBytes } from "@/utils/format"
 import { format } from "date-fns"
 import type { BreadcrumbEntry, Folder, Image } from "@/utils/type"
@@ -238,8 +239,8 @@ const page = ref(-1)
 const hasNext = ref(true)
 const loadingMore = ref(false)
 
-const uploading = ref(false)
-const uploadProgress = ref({ done: 0, total: 0 })
+const { enqueue: enqueueUploads, active: uploading, finished: uploadsFinished, items: uploadItems } = useUploads()
+const uploadProgress = computed(() => ({ done: uploadsFinished.value, total: uploadItems.length }))
 
 const selectMode = ref(false)
 const selected = ref<Set<string>>(new Set())
@@ -656,27 +657,15 @@ const copyLinkWhenReady = () => {
 }
 
 const uploadFiles = async (files: File[], copyLink = false) => {
-  if (uploading.value || files.length === 0) return
+  if (files.length === 0) return
 
   const clipboard = copyLink && files.length === 1 ? copyLinkWhenReady() : null
 
-  uploading.value = true
-  uploadProgress.value = { done: 0, total: files.length }
-
-  let succeeded = 0
-  const failed: string[] = []
-
-  let lastUrl = ""
-  for (const file of files) {
-    try {
-      lastUrl = (await client.uploadImage(file, currentFolderId.value)).url
-      succeeded++
-    } catch {
-      failed.push(file.name)
-    } finally {
-      uploadProgress.value = { ...uploadProgress.value, done: uploadProgress.value.done + 1 }
-    }
-  }
+  const results = await enqueueUploads(files, currentFolderId.value)
+  const urls = results.flatMap(r => (r.url ? [r.url] : []))
+  const failed = results.filter(r => !r.url).map(r => r.name)
+  const succeeded = urls.length
+  const lastUrl = urls.at(-1) ?? ""
 
   if (clipboard) {
     if (succeeded > 0) clipboard.resolve(lastUrl)
@@ -711,7 +700,6 @@ const uploadFiles = async (files: File[], copyLink = false) => {
   }
 
   await resetAndReload()
-  uploading.value = false
   if (succeeded > 0) bumpMediaVersion()
 }
 
