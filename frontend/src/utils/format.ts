@@ -23,6 +23,26 @@ export const formatDuration = (ms: number): string => {
   return `${minutes}:${String(seconds).padStart(2, "0")}`
 }
 
+export const formatShortAge = (date: Date, now = new Date()): string => {
+  const seconds = (now.getTime() - date.getTime()) / 1000
+  if (seconds < 60) return "now"
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`
+  if (seconds < 7 * 86400) return `${Math.floor(seconds / 86400)}d`
+
+  const sameYear = date.getFullYear() === now.getFullYear()
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: sameYear ? undefined : "numeric"
+  })
+}
+
+export const stripExtension = (name: string): string => {
+  const dot = name.lastIndexOf(".")
+  return dot > 0 ? name.slice(0, dot) : name
+}
+
 export const formatBitrate = (bitsPerSecond: number): string => `${Math.round(bitsPerSecond / 1000)} kbps`
 
 export const formatExposureTime = (seconds: number): string =>

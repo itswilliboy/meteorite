@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import type { Image } from "@/utils/type"
-import { formatDistance } from "date-fns"
-import { formatBytes } from "@/utils/format"
+import { formatBytes, formatShortAge, stripExtension } from "@/utils/format"
 import ItemMenu from "./ItemMenu.vue"
 import ImageCardFull from "./ImageCardFull.vue"
 import useClient from "@/composables/useClient"
-import { ref, useTemplateRef } from "vue"
+import { computed, ref, useTemplateRef } from "vue"
 import useToaster from "@/composables/useToaster"
 import ImageOrVideo from "./ImageOrVideo.vue"
 import { CheckIcon, MoreVerticalIcon, Trash2Icon } from "lucide-vue-next"
@@ -16,14 +15,19 @@ const {
   selectable = false,
   selected = false,
   fit = "cover",
-  thumbnailWidth = 320
+  thumbnailWidth = 320,
+  details = "always"
 } = defineProps<{
   image: Image
   selectable?: boolean
   selected?: boolean
   fit?: "cover" | "contain"
   thumbnailWidth?: number
+  details?: "hover" | "always"
 }>()
+
+const name = computed(() => image.filename ?? image.id)
+const uploadedAt = computed(() => new Date(image.date))
 
 const client = useClient()
 const { push } = useToaster()
@@ -117,16 +121,25 @@ const onContextMenu = (e: MouseEvent) => {
     </div>
 
     <div
-      class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 via-black/35 to-transparent p-2.5 pt-8">
+      :class="[
+        'pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 via-black/35 to-transparent p-2.5 pt-8 transition-transform duration-200 ease-out',
+        details === 'hover' &&
+          'translate-y-[18px] group-focus-within:translate-y-0 group-hover:translate-y-0 pointer-coarse:translate-y-0'
+      ]">
       <a
         :href="image.url"
         target="_blank"
-        :title="image.filename ?? image.id"
+        :title="`${name}\nUploaded ${uploadedAt.toLocaleString()}`"
         class="pointer-events-auto block truncate text-sm font-semibold text-white hover:underline">
-        {{ image.filename ?? image.id }}
+        {{ stripExtension(name) }}
       </a>
-      <div class="mt-0.5 flex items-center justify-between gap-2 text-[11px] font-medium text-white/70">
-        <span class="truncate">{{ formatDistance(new Date(), new Date(image.date)).replace("about ", "") }} ago</span>
+      <div
+        :class="[
+          'mt-0.5 flex h-4 items-center justify-between gap-2 text-[11px] leading-4 font-medium text-white/70 transition-opacity duration-200',
+          details === 'hover' &&
+            'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100'
+        ]">
+        <span class="truncate">{{ formatShortAge(uploadedAt) }}</span>
         <span class="shrink-0">
           <span class="hidden sm:inline">
             {{ image.views }} views &middot; {{ image.mimetype.split("/")[1].toUpperCase() }} &middot;

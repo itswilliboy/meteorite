@@ -36,7 +36,8 @@ import {
   ChevronRightIcon,
   MoveIcon,
   PencilIcon,
-  DownloadIcon
+  DownloadIcon,
+  CaptionsIcon
 } from "lucide-vue-next"
 
 defineOptions({ name: "DashImageView" })
@@ -323,6 +324,13 @@ const fitMode = ref<FitMode>((localStorage.getItem("gallery-fit-mode") as FitMod
 const setFitMode = (value: FitMode) => {
   fitMode.value = value
   localStorage.setItem("gallery-fit-mode", value)
+}
+
+type CardDetails = "hover" | "always"
+const cardDetails = ref<CardDetails>((localStorage.getItem("gallery-card-details") as CardDetails) || "hover")
+const toggleCardDetails = () => {
+  cardDetails.value = cardDetails.value === "hover" ? "always" : "hover"
+  localStorage.setItem("gallery-card-details", cardDetails.value)
 }
 
 const baseThumbnailWidth: Record<GridSize, number> = { small: 240, medium: 400, large: 600 }
@@ -871,6 +879,18 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste))
         </button>
       </div>
 
+      <div v-if="viewMode === 'grid'" class="border-border bg-surface flex items-center rounded-lg border p-0.5">
+        <button
+          @click="toggleCardDetails"
+          :title="cardDetails === 'always' ? 'Show details on hover' : 'Always show details'"
+          :class="[
+            'flex items-center rounded-md p-1.5 transition hover:cursor-pointer',
+            cardDetails === 'always' ? 'bg-primary text-white' : 'text-muted hover:bg-surface-2 hover:text-foreground'
+          ]">
+          <CaptionsIcon :size="16" />
+        </button>
+      </div>
+
       <div class="border-border bg-surface flex items-center gap-0.5 rounded-lg border p-0.5">
         <button
           v-for="opt in viewModeOptions"
@@ -1001,6 +1021,7 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste))
             :selected="selected.has(image.id)"
             :fit="fitMode"
             :thumbnail-width="thumbnailWidth"
+            :details="cardDetails"
             @select="selectItemViaMenu"
             @move="moveItemViaMenu"
             @rename="id => (renameImageTarget = images.find(img => img.id === id) ?? null)"

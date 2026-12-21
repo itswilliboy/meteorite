@@ -192,13 +192,23 @@ watch(isHovered, after => {
         ? `*:size-64 *:rounded-t-xl ${fit === 'contain' ? '*:object-contain' : '*:object-cover'}`
         : 'flex size-full items-center justify-center overflow-hidden *:max-h-full *:max-w-full *:object-scale-down'
     ">
-    <video ref="v" v-if="isVideo && preview" :src="mediaUrl" preload="metadata">Failed to load video...</video>
+    <video
+      ref="v"
+      v-if="isVideo && preview"
+      :src="mediaUrl"
+      preload="metadata"
+      disablepictureinpicture
+      disableremoteplayback>
+      Failed to load video...
+    </video>
 
     <div v-else-if="isVideo" class="relative flex size-full items-center justify-center overflow-hidden rounded-xl bg-black">
       <video
         ref="v"
         :src="mediaUrl"
         preload="metadata"
+        disablepictureinpicture
+        disableremoteplayback
         @click="togglePlay"
         @timeupdate="onTime"
         @loadedmetadata="onLoadedMeta"
