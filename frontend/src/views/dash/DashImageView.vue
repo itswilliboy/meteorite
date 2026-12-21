@@ -636,8 +636,29 @@ const bulkDelete = async () => {
   if (deletedCount === ids.length) selectMode.value = false
 }
 
-const uploadFiles = async (files: File[]) => {
+const copyLinkWhenReady = () => {
+  let resolve!: (url: string) => void
+  let reject!: (reason?: unknown) => void
+  const link = new Promise<string>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+
+  const copied =
+    typeof ClipboardItem !== "undefined"
+      ? navigator.clipboard.write([
+          new ClipboardItem({ "text/plain": link.then(url => new Blob([url], { type: "text/plain" })) })
+        ])
+      : link.then(url => navigator.clipboard.writeText(url))
+  copied.catch(() => {})
+
+  return { resolve, reject, copied }
+}
+
+const uploadFiles = async (files: File[], copyLink = false) => {
   if (uploading.value || files.length === 0) return
+
+  const clipboard = copyLink && files.length === 1 ? copyLinkWhenReady() : null
 
   uploading.value = true
   uploadProgress.value = { done: 0, total: files.length }
@@ -645,9 +666,10 @@ const uploadFiles = async (files: File[]) => {
   let succeeded = 0
   const failed: string[] = []
 
+  let lastUrl = ""
   for (const file of files) {
     try {
-      await client.uploadImage(file, currentFolderId.value)
+      lastUrl = (await client.uploadImage(file, currentFolderId.value)).url
       succeeded++
     } catch {
       failed.push(file.name)
@@ -656,7 +678,32 @@ const uploadFiles = async (files: File[]) => {
     }
   }
 
-  if (succeeded > 0) {
+  if (clipboard) {
+    if (succeeded > 0) clipboard.resolve(lastUrl)
+    else clipboard.reject(new Error("upload failed"))
+  }
+
+  if (clipboard && succeeded > 0) {
+    const url = lastUrl
+    try {
+      await clipboard.copied
+      push({ title: "Uploaded · link copied", colour: "success", delay: 4000 })
+    } catch {
+      push({
+        title: "Uploaded 1 file",
+        desc: "Couldn't copy the link automatically.",
+        colour: "success",
+        delay: 8000,
+        action: {
+          label: "Copy link",
+          run: () => {
+            navigator.clipboard.writeText(url)
+            push({ title: "Copied to clipboard!", colour: "info", delay: 4000 })
+          }
+        }
+      })
+    }
+  } else if (succeeded > 0) {
     push({ title: `Uploaded ${succeeded} ${succeeded === 1 ? "file" : "files"}`, colour: "success", delay: 4000 })
   }
   if (failed.length > 0) {
@@ -687,7 +734,7 @@ const onPaste = (e: ClipboardEvent) => {
     return new File([file], `Pasted ${stamp}${suffix}.${ext}`, { type: file.type, lastModified: file.lastModified })
   })
 
-  uploadFiles(named)
+  uploadFiles(named, true)
 }
 
 onMounted(() => window.addEventListener("paste", onPaste))

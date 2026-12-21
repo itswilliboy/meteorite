@@ -23,6 +23,17 @@ defineEmits<{
         </button>
       </span>
       <p>{{ toast.desc }}</p>
+      <button
+        v-if="toast.action"
+        @click="
+          () => {
+            toast.action?.run()
+            $emit('dismiss', toast.id)
+          }
+        "
+        class="text-primary mt-2 cursor-pointer text-sm font-semibold hover:underline">
+        {{ toast.action.label }}
+      </button>
     </div>
   </div>
 </template>

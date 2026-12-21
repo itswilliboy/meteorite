@@ -119,4 +119,5 @@ export type Toast = {
   colour: Colour
   delay: number
   popped: boolean
+  action?: { label: string; run: () => void }
 }
