@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
 // import HomeView from "../views/HomeView.vue"
-import { currentUser } from "@/composables/useAuth"
+import { currentUser, setCurrentUser } from "@/composables/useAuth"
 
 const dashRoutes = [
   {
@@ -59,7 +59,17 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach(to => {
+let sessionChecked = false
+
+const checkSession = async () => {
+  sessionChecked = true
+  const resp = await fetch("/api/ping").catch(() => null)
+  if (resp?.status === 401) setCurrentUser(null)
+}
+
+router.beforeEach(async to => {
+  if (!sessionChecked && currentUser.value) await checkSession()
+
   if (to.name === "login" && currentUser.value) return "/dash/home"
   if (to.path.startsWith("/dash") && !currentUser.value) return "/login"
 })
