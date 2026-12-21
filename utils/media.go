@@ -73,7 +73,11 @@ func ProbeMedia(data []byte, ext string) (*MediaMetadata, error) {
 		return nil, err
 	}
 
-	cmd := exec.Command("ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", tmp.Name())
+	return ProbeMediaFile(tmp.Name())
+}
+
+func ProbeMediaFile(path string) (*MediaMetadata, error) {
+	cmd := exec.Command("ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path)
 
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -137,7 +141,11 @@ func ExtractCoverArt(data []byte, ext string) ([]byte, error) {
 		return nil, err
 	}
 
-	cmd := exec.Command("ffmpeg", "-v", "error", "-i", tmp.Name(), "-an", "-c:v", "copy", "-f", "image2pipe", "-")
+	return ExtractCoverArtFile(tmp.Name())
+}
+
+func ExtractCoverArtFile(path string) ([]byte, error) {
+	cmd := exec.Command("ffmpeg", "-v", "error", "-i", path, "-an", "-c:v", "copy", "-f", "image2pipe", "-")
 
 	var out bytes.Buffer
 	cmd.Stdout = &out

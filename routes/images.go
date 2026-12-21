@@ -11,6 +11,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -29,17 +30,20 @@ type mediaMetadata struct {
 	CoverArt                                                 []byte
 }
 
-func extractMediaMetadata(data []byte, category string, extension string) mediaMetadata {
+func extractMediaMetadata(path string, category string) mediaMetadata {
 	var meta mediaMetadata
 
 	switch category {
 	case "image":
-		if cfg, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
-			w, h := cfg.Width, cfg.Height
-			meta.Width, meta.Height = &w, &h
+		if f, err := os.Open(path); err == nil {
+			if cfg, _, err := image.DecodeConfig(f); err == nil {
+				w, h := cfg.Width, cfg.Height
+				meta.Width, meta.Height = &w, &h
+			}
+			f.Close()
 		}
 	case "video", "audio":
-		if m, err := utils.ProbeMedia(data, extension); err == nil {
+		if m, err := utils.ProbeMediaFile(path); err == nil {
 			if m.Width > 0 {
 				meta.Width = &m.Width
 			}
@@ -69,7 +73,7 @@ func extractMediaMetadata(data []byte, category string, extension string) mediaM
 		}
 
 		if category == "audio" {
-			if art, err := utils.ExtractCoverArt(data, extension); err == nil {
+			if art, err := utils.ExtractCoverArtFile(path); err == nil {
 				meta.CoverArt = art
 			}
 		}
@@ -79,7 +83,7 @@ func extractMediaMetadata(data []byte, category string, extension string) mediaM
 }
 
 func ImageUpload(w http.ResponseWriter, r *http.Request) error {
-	r.ParseMultipartForm(100 << 20)
+	r.ParseMultipartForm(32 << 20)
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
@@ -94,12 +98,29 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	data, err := io.ReadAll(file)
+	upload, err := os.CreateTemp("", "upload-*")
+	if err != nil {
+		return err
+	}
+	uploadPath := upload.Name()
+	defer func() { os.Remove(uploadPath) }()
+
+	_, err = io.Copy(upload, file)
+	upload.Close()
 	if err != nil {
 		return err
 	}
 
-	mtype := mimetype.Detect(data)
+	mtype, err := mimetype.DetectFile(uploadPath)
+	if err != nil {
+		return err
+	}
+	if ext := mtype.Extension(); ext != "" {
+		if err := os.Rename(uploadPath, uploadPath+ext); err != nil {
+			return err
+		}
+		uploadPath += ext
+	}
 	category, _, _ := strings.Cut(mtype.String(), "/")
 	userID := utils.GetUserID(r)
 
@@ -122,19 +143,39 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	var photo utils.PhotoMetadata
-	if category == "image" {
+	finalPath := uploadPath
+
+	switch category {
+	case "image":
+		data, err := os.ReadFile(uploadPath)
+		if err != nil {
+			return err
+		}
 		photo = utils.ExtractPhotoMetadata(data, mtype.String())
+
+		if stripped, err := utils.StripMetadata(data, mtype.String(), mtype.Extension()); err != nil {
+			log.Printf("Error stripping metadata from %s: %v\n", id, err)
+		} else if !bytes.Equal(stripped, data) {
+			finalPath = uploadPath + "-stripped" + mtype.Extension()
+			defer os.Remove(finalPath)
+			if err := os.WriteFile(finalPath, stripped, 0o600); err != nil {
+				return err
+			}
+		}
+	case "video":
+		outPath := uploadPath + "-stripped" + mtype.Extension()
+		defer os.Remove(outPath)
+		if err := utils.StripVideoFile(uploadPath, outPath, mtype.Extension()); err != nil {
+			log.Printf("Error stripping metadata from %s: %v\n", id, err)
+		} else {
+			finalPath = outPath
+		}
 	}
 
-	if stripped, err := utils.StripMetadata(data, mtype.String(), mtype.Extension()); err != nil {
-		log.Printf("Error stripping metadata from %s: %v\n", id, err)
-	} else {
-		data = stripped
-	}
+	meta := extractMediaMetadata(finalPath, category)
 
-	meta := extractMediaMetadata(data, category, mtype.Extension())
-
-	if err := utils.PutObject(r.Context(), utils.MediaBucket, id, data, mtype.String()); err != nil {
+	size, err := utils.PutObjectFile(r.Context(), utils.MediaBucket, id, finalPath, mtype.String())
+	if err != nil {
 		return err
 	}
 	if meta.CoverArt != nil {
@@ -153,7 +194,7 @@ func ImageUpload(w http.ResponseWriter, r *http.Request) error {
 			VALUES
 				($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 		`,
-		id, len(data), mtype.String(), userID, filename,
+		id, size, mtype.String(), userID, filename,
 		meta.Width, meta.Height, meta.DurationMs, meta.Bitrate, meta.Codec, meta.Framerate, meta.SampleRate, meta.Channels,
 		meta.CoverArt != nil, folderID,
 		photo.TakenAt, photo.Camera, photo.Lens, photo.FocalLength, photo.Aperture, photo.ExposureTime, photo.ISO,
@@ -355,18 +396,22 @@ func serveMedia(w http.ResponseWriter, r *http.Request, user, id, mediaID string
 		return serveThumbnail(w, r, utils.MediaBucket, mediaID, width)
 	}
 
-	imageData, err := utils.GetObject(r.Context(), utils.MediaBucket, mediaID)
+	object, err := utils.OpenObject(r.Context(), utils.MediaBucket, mediaID)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
 		if utils.IsNotFound(err) {
 			utils.WriteCodeError(w, http.StatusNotFound)
 			return nil
 		}
 		return err
 	}
+	defer object.Close()
 
 	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(imageData))
+	http.ServeContent(w, r, "", time.Time{}, object)
 	return nil
 }
 

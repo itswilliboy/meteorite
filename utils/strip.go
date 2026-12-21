@@ -257,8 +257,15 @@ func stripVideo(data []byte, ext string) ([]byte, error) {
 	outPath := strings.TrimSuffix(in.Name(), ext) + "-out" + ext
 	defer os.Remove(outPath)
 
+	if err := StripVideoFile(in.Name(), outPath, ext); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(outPath)
+}
+
+func StripVideoFile(inPath, outPath, ext string) error {
 	args := []string{
-		"-v", "error", "-y", "-i", in.Name(),
+		"-v", "error", "-y", "-i", inPath,
 		"-map", "0", "-map", "-0:d", "-c", "copy",
 		"-map_metadata", "-1", "-fflags", "+bitexact",
 	}
@@ -272,8 +279,7 @@ func stripVideo(data []byte, ext string) ([]byte, error) {
 	cmd := exec.Command("ffmpeg", args...)
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, errors.New(strings.TrimSpace(stderr.String()))
+		return errors.New(strings.TrimSpace(stderr.String()))
 	}
-
-	return os.ReadFile(outPath)
+	return nil
 }

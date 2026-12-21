@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -96,6 +97,28 @@ func PutObject(ctx context.Context, bucket, key string, body []byte, contentType
 	return err
 }
 
+func PutObjectFile(ctx context.Context, bucket, key, path, contentType string) (int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return 0, err
+	}
+
+	_, err = S3.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:        aws.String(bucket),
+		Key:           aws.String(key),
+		Body:          f,
+		ContentLength: aws.Int64(info.Size()),
+		ContentType:   aws.String(contentType),
+	})
+	return info.Size(), err
+}
+
 func GetObject(ctx context.Context, bucket, key string) ([]byte, error) {
 	out, err := S3.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(bucket),
@@ -118,6 +141,79 @@ func GetObjectStream(ctx context.Context, bucket, key string) (io.ReadCloser, er
 		return nil, err
 	}
 	return out.Body, nil
+}
+
+type ObjectReader struct {
+	ctx    context.Context
+	bucket string
+	key    string
+	size   int64
+	offset int64
+	body   io.ReadCloser
+}
+
+func OpenObject(ctx context.Context, bucket, key string) (*ObjectReader, error) {
+	head, err := S3.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ObjectReader{ctx: ctx, bucket: bucket, key: key, size: aws.ToInt64(head.ContentLength)}, nil
+}
+
+func (o *ObjectReader) Read(p []byte) (int, error) {
+	if o.offset >= o.size {
+		return 0, io.EOF
+	}
+	if o.body == nil {
+		out, err := S3.GetObject(o.ctx, &s3.GetObjectInput{
+			Bucket: aws.String(o.bucket),
+			Key:    aws.String(o.key),
+			Range:  aws.String(fmt.Sprintf("bytes=%d-", o.offset)),
+		})
+		if err != nil {
+			return 0, err
+		}
+		o.body = out.Body
+	}
+
+	n, err := o.body.Read(p)
+	o.offset += int64(n)
+	return n, err
+}
+
+func (o *ObjectReader) Seek(offset int64, whence int) (int64, error) {
+	var target int64
+	switch whence {
+	case io.SeekStart:
+		target = offset
+	case io.SeekCurrent:
+		target = o.offset + offset
+	case io.SeekEnd:
+		target = o.size + offset
+	default:
+		return 0, errors.New("invalid whence")
+	}
+	if target < 0 {
+		return 0, errors.New("negative position")
+	}
+
+	if target != o.offset {
+		o.Close()
+	}
+	o.offset = target
+	return target, nil
+}
+
+func (o *ObjectReader) Close() error {
+	if o.body == nil {
+		return nil
+	}
+	err := o.body.Close()
+	o.body = nil
+	return err
 }
 
 func DeleteObject(ctx context.Context, bucket, key string) error {
