@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"img/utils"
 	"net/http"
 	"slices"
@@ -308,9 +309,12 @@ func DeleteFolder(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	for _, rm := range removed {
-		utils.DeleteMediaObjects(r.Context(), rm.id, rm.hasCover)
-	}
+	ctx := context.WithoutCancel(r.Context())
+	go func() {
+		for _, rm := range removed {
+			utils.DeleteMediaObjects(ctx, rm.id, rm.hasCover)
+		}
+	}()
 
 	utils.WriteJSONBody(w, utils.JSONResponse{Status: http.StatusOK})
 	return nil

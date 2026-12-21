@@ -607,7 +607,7 @@ func DeleteImage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if deleted {
-		utils.DeleteMediaObjects(r.Context(), imageID, hasCover)
+		go utils.DeleteMediaObjects(r.Context(), imageID, hasCover)
 
 		utils.WriteJSONBody(w, utils.JSONResponse{Status: http.StatusOK})
 		return nil
@@ -675,8 +675,14 @@ func BulkDeleteImages(w http.ResponseWriter, r *http.Request) error {
 	deletedIDs := make([]string, 0, len(removed))
 	for _, rm := range removed {
 		deletedIDs = append(deletedIDs, rm.id)
-		utils.DeleteMediaObjects(r.Context(), rm.id, rm.hasCover)
 	}
+
+	ctx := context.WithoutCancel(r.Context())
+	go func() {
+		for _, rm := range removed {
+			utils.DeleteMediaObjects(ctx, rm.id, rm.hasCover)
+		}
+	}()
 
 	utils.WriteJSONBody(w, utils.JSONResponse{Status: http.StatusOK, Data: deletedIDs})
 	return nil

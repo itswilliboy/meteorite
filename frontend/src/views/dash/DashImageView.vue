@@ -42,7 +42,7 @@ import {
 defineOptions({ name: "DashImageView" })
 
 const client = useClient()
-const { push } = useToaster()
+const { push, pop } = useToaster()
 const route = useRoute()
 const router = useRouter()
 
@@ -104,7 +104,8 @@ const deleteFolder = async () => {
   if (!deleteFolderTarget.value) return
   const name = deleteFolderTarget.value.name
   try {
-    await client.deleteFolder(deleteFolderTarget.value.id)
+    const id = deleteFolderTarget.value.id
+    await withPendingToast(`Deleting folder "${name}"…`, () => client.deleteFolder(id))
     push({ title: `Deleted folder "${name}"`, colour: "info", delay: 4000 })
     await loadFolders()
     bumpMediaVersion()
@@ -588,7 +589,21 @@ const downloadIds = async (ids: string[]) => {
   }
 }
 
-const bulkDelete = async () => {
+const withPendingToast = async <T,>(title: string, task: () => Promise<T>) => {
+  let toastId: number | null = null
+  const timer = setTimeout(() => (toastId = push({ title, colour: "info", delay: 0 })), 400)
+  try {
+    return await task()
+  } finally {
+    clearTimeout(timer)
+    if (toastId !== null) pop(toastId)
+  }
+}
+
+const bulkDelete = () =>
+  withPendingToast(`Deleting ${selected.value.size} ${selected.value.size === 1 ? "item" : "items"}…`, deleteSelected)
+
+const deleteSelected = async () => {
   const ids = [...selected.value]
   const folderIds = ids.filter(id => folders.value.some(f => f.id === id))
   const imageIds = ids.filter(id => !folderIds.includes(id))
